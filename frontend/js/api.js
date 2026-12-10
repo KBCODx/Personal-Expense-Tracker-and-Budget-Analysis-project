@@ -4,6 +4,12 @@
  */
 (function (global) {
   async function request(url, options = {}) {
+    if (window.location.protocol === "file:") {
+      throw new Error(
+        "Opened via file://. Start Flask (`python backend/app.py`) and open http://127.0.0.1:5000/ in Chrome."
+      );
+    }
+
     let response;
     try {
       response = await fetch(url, {
@@ -13,9 +19,11 @@
         },
         ...options
       });
-    } catch (networkErr) {
+    } catch {
       throw new Error(
-        "Unable to reach Flask backend server. Make sure `python backend/app.py` is running."
+        "Unable to reach Flask backend server at " +
+          window.location.origin +
+          ". Run `.\\.venv\\Scripts\\python.exe backend\\app.py` and open http://127.0.0.1:5000/."
       );
     }
 
@@ -23,6 +31,11 @@
     try {
       data = await response.json();
     } catch {
+      if (response.status === 404) {
+        throw new Error(
+          "API endpoint not found (HTTP 404). Make sure you opened the Flask server URL (http://127.0.0.1:5000/), not a static file server."
+        );
+      }
       throw new Error(`Unexpected server response (HTTP ${response.status}).`);
     }
 
