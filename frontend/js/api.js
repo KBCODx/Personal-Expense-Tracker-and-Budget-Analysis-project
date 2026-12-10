@@ -98,6 +98,12 @@
     checkCategoryBudget(category_id, month) {
       return request(`/api/budgets/check${buildQuery({ category_id, month })}`);
     },
+    getReportsAnalysis(filters = {}) {
+      return request(`/api/reports/analysis${buildQuery(filters)}`);
+    },
+    getReportExportUrl(type, filters = {}) {
+      return `/api/reports/export${buildQuery({ type, ...filters })}`;
+    },
     checkDbHealth() {
       return request("/api/health/db");
     }

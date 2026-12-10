@@ -20,7 +20,7 @@
     destroyChart(canvasId);
 
     const hasData = Array.isArray(series) && series.length > 0;
-    const labels = hasData ? series.map((s) => s.short_label || s.label) : ["No Data"];
+    const labels = hasData ? series.map((s) => s.short_label || s.month_label || s.label) : ["No Data"];
     const incomeVals = hasData ? series.map((s) => s.income) : [0];
     const expenseVals = hasData ? series.map((s) => s.expenses) : [0];
 
@@ -155,39 +155,42 @@
     destroyChart(canvasId);
 
     const hasData = Array.isArray(series) && series.length > 0;
-    const labels = hasData ? series.map((s) => s.short_label || s.label) : ["No Data"];
+    const labels = hasData ? series.map((s) => s.short_label || s.month_label || s.label) : ["No Data"];
     const spendingVals = hasData ? series.map((s) => s.expenses) : [0];
-    const budgetVals = hasData ? series.map((s) => s.budget) : [0];
+    const hasBudgetLine = hasData && series.some((s) => s.budget !== undefined && s.budget !== null);
+    const datasets = [
+      {
+        label: "Monthly Spending",
+        data: spendingVals,
+        borderColor: "#0d9488",
+        backgroundColor: "rgba(13, 148, 136, 0.14)",
+        fill: true,
+        tension: 0.32,
+        borderWidth: 3,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        pointBackgroundColor: "#0d9488"
+      }
+    ];
+    if (hasBudgetLine) {
+      datasets.push({
+        label: "Monthly Budget Cap",
+        data: series.map((s) => s.budget),
+        borderColor: "#4f46e5",
+        borderDash: [6, 4],
+        borderWidth: 2,
+        fill: false,
+        tension: 0.2,
+        pointRadius: 3,
+        pointBackgroundColor: "#4f46e5"
+      });
+    }
 
     chartRegistry[canvasId] = new Chart(canvas, {
       type: "line",
       data: {
         labels,
-        datasets: [
-          {
-            label: "Monthly Spending",
-            data: spendingVals,
-            borderColor: "#0d9488",
-            backgroundColor: "rgba(13, 148, 136, 0.14)",
-            fill: true,
-            tension: 0.32,
-            borderWidth: 3,
-            pointRadius: 4,
-            pointHoverRadius: 6,
-            pointBackgroundColor: "#0d9488"
-          },
-          {
-            label: "Monthly Budget Cap",
-            data: budgetVals,
-            borderColor: "#4f46e5",
-            borderDash: [6, 4],
-            borderWidth: 2,
-            fill: false,
-            tension: 0.2,
-            pointRadius: 3,
-            pointBackgroundColor: "#4f46e5"
-          }
-        ]
+        datasets
       },
       options: {
         responsive: true,
@@ -236,7 +239,7 @@
 
     const items = categories || [];
     const labels = items.map((c) => c.category_name);
-    const budgetVals = items.map((c) => Number(c.monthly_limit || 0));
+    const budgetVals = items.map((c) => Number(c.monthly_limit ?? c.budgeted_amount ?? 0));
     const actualVals = items.map((c) => Number(c.total_spent || 0));
 
     chartRegistry[canvasId] = new Chart(canvas, {

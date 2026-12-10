@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reports — FinTrack Personal Expense Tracker</title>
+  <title>Reports &amp; Expense Analysis — FinTrack</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -69,71 +69,163 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div class="page-heading">
-            <h2>Budget Analysis &amp; Reports</h2>
-            <p>Variance analysis, cashflow trends &amp; downloadable financial statements</p>
+            <h2>Reports &amp; Expense Analysis</h2>
+            <p>Oracle SQL &amp; pandas financial reports: monthly, yearly, category, savings &amp; budget utilization</p>
           </div>
         </div>
         <div class="topbar-actions">
-          <select id="monthSelector" class="select-control topbar-select" aria-label="Select Month"></select>
+          <select id="exportTypeSelect" class="select-control topbar-select" aria-label="Select report to export">
+            <option value="category">Category Report CSV</option>
+            <option value="budget_utilization">Budget Utilization CSV</option>
+            <option value="monthly">Monthly Report CSV</option>
+            <option value="yearly">Yearly Report CSV</option>
+          </select>
+          <button id="downloadReportCsvBtn" type="button" class="btn btn-primary">Export CSV</button>
           <button id="printReportBtn" type="button" class="btn btn-secondary">Print / PDF</button>
-          <button id="downloadReportCsvBtn" type="button" class="btn btn-primary">Download CSV</button>
         </div>
       </header>
 
       <main class="page-content">
-        <!-- Report KPIs -->
-        <section class="kpi-grid">
+        <!-- Loading & Error Banners -->
+        <section id="reportsLoading" class="loading-banner hidden" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <span>Generating reports from Oracle Database via pandas...</span>
+        </section>
+
+        <section id="reportsErrorBanner" class="alert-banner critical hidden" aria-live="assertive">
+          <div class="alert-banner-left">
+            <div class="alert-content">
+              <h3>Unable to Generate Reports</h3>
+              <p id="reportsErrorMsg"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Date Range Filters -->
+        <section class="card no-print">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+              <h3 class="card-title">Date Range Filter</h3>
+              <p class="card-subtitle">Filter all reports, charts, and CSV exports by start and end date</p>
+            </div>
+            <div class="preset-row" style="margin-bottom: 0;">
+              <button type="button" class="preset-chip range-preset" data-start="2026-12-01" data-end="2026-12-31">Dec 2026</button>
+              <button type="button" class="preset-chip range-preset" data-start="2026-10-01" data-end="2026-12-31">Q4 2026</button>
+              <button type="button" class="preset-chip range-preset" data-start="2026-01-01" data-end="2026-12-31">Full Year 2026</button>
+              <button type="button" class="preset-chip range-preset" data-start="" data-end="">All Time</button>
+            </div>
+          </div>
+
+          <form id="reportFilterForm" class="filter-bar" style="grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;">
+            <div class="form-group">
+              <label class="form-label" for="repStartDate">Start Date</label>
+              <input id="repStartDate" class="input-control" type="date" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="repEndDate">End Date</label>
+              <input id="repEndDate" class="input-control" type="date" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="align-self: end;">Apply Filter</button>
+            <button id="resetDateFilterBtn" type="button" class="btn btn-secondary" style="align-self: end;">Reset</button>
+          </form>
+        </section>
+
+        <!-- Executive Report Highlights (6 KPIs) -->
+        <section class="kpi-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
           <article class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Monthly Income</span></div>
-            <div id="repIncome" class="kpi-value" style="color: #059669;">$0.00</div>
+            <div class="kpi-top"><span class="kpi-label">Total Income</span><span class="pill pill-success">Inflow</span></div>
+            <div id="repIncome" class="kpi-value" style="color: #059669;">--</div>
+            <div class="kpi-meta"><span id="repAvgIncome">Avg: --/mo</span></div>
           </article>
+
           <article class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Monthly Expenses</span></div>
-            <div id="repExpenses" class="kpi-value" style="color: #dc2626;">$0.00</div>
+            <div class="kpi-top"><span class="kpi-label">Total Expenses</span><span class="pill pill-danger">Outflow</span></div>
+            <div id="repExpenses" class="kpi-value" style="color: #dc2626;">--</div>
+            <div class="kpi-meta"><span>Selected date window</span></div>
           </article>
+
           <article class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Savings Rate</span></div>
-            <div id="repSavingsRate" class="kpi-value">0%</div>
+            <div class="kpi-top"><span class="kpi-label">Savings Calculation</span><span id="repSavingsRatePill" class="pill pill-info">0%</span></div>
+            <div id="repSavings" class="kpi-value">--</div>
+            <div class="kpi-meta"><span>Total Income minus Total Expenses</span></div>
           </article>
+
           <article class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Budget Variance</span></div>
-            <div id="repVariance" class="kpi-value">$0.00</div>
+            <div class="kpi-top"><span class="kpi-label">Average Monthly Expenses</span><span class="pill pill-neutral">Mean</span></div>
+            <div id="repAvgMonthlyExp" class="kpi-value">--</div>
+            <div class="kpi-meta"><span id="repMonthsCount">Across 0 months</span></div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Highest Spending Category</span><span id="repTopCatShare" class="pill pill-warning">0%</span></div>
+            <div id="repTopCategory" class="kpi-value" style="font-size: 1.3rem;">--</div>
+            <div class="kpi-meta"><span id="repTopCatAmount">-- spent</span></div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Budget Utilization Report</span><span id="repUtilPill" class="pill pill-neutral">0%</span></div>
+            <div id="repBudgetUtil" class="kpi-value">--</div>
+            <div class="kpi-meta"><span id="repBudgetCapMeta">of -- budgeted</span></div>
           </article>
         </section>
 
-        <!-- Analytical Charts -->
+        <!-- 4 Chart.js Visual Reports -->
         <section class="charts-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
           <article class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Budget vs Actual by Category</h3>
-                <p class="card-subtitle">Compare allocated targets against actual spending</p>
+                <h3 class="card-title">Income vs Expense Report</h3>
+                <p class="card-subtitle">Monthly income compared against total expenses</p>
               </div>
             </div>
             <div class="chart-container">
-              <canvas id="budgetVsActualChart"></canvas>
+              <canvas id="repIncomeVsExpenseChart"></canvas>
             </div>
           </article>
 
           <article class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">6-Month Income vs Expenses</h3>
-                <p class="card-subtitle">Net cashflow trajectory over recent months</p>
+                <h3 class="card-title">Monthly Expense Report</h3>
+                <p class="card-subtitle">Monthly spending trend over the filtered period</p>
               </div>
             </div>
             <div class="chart-container">
-              <canvas id="incomeVsExpenseChart"></canvas>
+              <canvas id="repMonthlyExpenseChart"></canvas>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Category-Wise Spending Report</h3>
+                <p class="card-subtitle">Share of total expenses across categories</p>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="repCategoryPieChart"></canvas>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Budget Utilization Report</h3>
+                <p class="card-subtitle">Budgeted target vs actual spending by category</p>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="repBudgetUtilizationChart"></canvas>
             </div>
           </article>
         </section>
 
-        <!-- Category Variance Table -->
+        <!-- Category-Wise & Budget Utilization Table -->
         <section class="card">
           <div class="card-header">
             <div>
-              <h3 class="card-title">Category Variance Breakdown</h3>
-              <p class="card-subtitle">Detailed budget performance for the selected month</p>
+              <h3 class="card-title">Category-Wise Spending &amp; Budget Utilization</h3>
+              <p class="card-subtitle">Detailed spend share, budgeted limit, variance &amp; status per category</p>
             </div>
           </div>
           <div class="table-responsive">
@@ -141,16 +233,68 @@
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th class="text-right">Budgeted</th>
+                  <th class="text-right">Transactions</th>
                   <th class="text-right">Actual Spent</th>
+                  <th class="text-right">Share %</th>
+                  <th class="text-right">Budgeted</th>
                   <th class="text-right">Variance</th>
                   <th class="text-right">Utilization</th>
                   <th>Status</th>
                 </tr>
               </thead>
-              <tbody id="varianceTableBody"></tbody>
+              <tbody id="categoryReportBody"></tbody>
             </table>
           </div>
+        </section>
+
+        <!-- Monthly & Yearly Summary Tables -->
+        <section class="charts-grid" style="grid-template-columns: 1.35fr 1fr;">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Monthly Expense &amp; Savings Report</h3>
+                <p class="card-subtitle">Month-by-month breakdown processed with pandas</p>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th class="text-right">Txns</th>
+                    <th class="text-right">Income</th>
+                    <th class="text-right">Expenses</th>
+                    <th class="text-right">Savings</th>
+                    <th class="text-right">Savings Rate</th>
+                  </tr>
+                </thead>
+                <tbody id="monthlyReportBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Yearly Expense Report</h3>
+                <p class="card-subtitle">Annual income, expenses &amp; net savings</p>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Year</th>
+                    <th class="text-right">Txns</th>
+                    <th class="text-right">Income</th>
+                    <th class="text-right">Expenses</th>
+                    <th class="text-right">Savings</th>
+                  </tr>
+                </thead>
+                <tbody id="yearlyReportBody"></tbody>
+              </table>
+            </div>
+          </article>
         </section>
       </main>
     </div>

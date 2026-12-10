@@ -14,6 +14,7 @@ from backend.database import DatabaseConfigError, DatabaseConnectionError, Datab
 from backend.routes.budget_routes import budget_bp
 from backend.routes.dashboard_routes import dashboard_bp
 from backend.routes.expense_routes import expense_bp
+from backend.routes.report_routes import report_bp
 
 
 def create_app() -> Flask:
@@ -27,6 +28,7 @@ def create_app() -> Flask:
     app.register_blueprint(expense_bp)
     app.register_blueprint(budget_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(report_bp)
 
     @app.route("/")
     def index():
