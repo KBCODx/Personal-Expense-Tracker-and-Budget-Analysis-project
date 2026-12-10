@@ -284,6 +284,15 @@ VALUES (
     300.00, '2026-12'
 );
 
+-- Overall Monthly Budget Cap (December 2026)
+INSERT INTO overall_budgets (overall_budget_id, user_id, monthly_budget, budget_month)
+VALUES (
+    seq_overall_budgets_id.NEXTVAL,
+    (SELECT user_id FROM users WHERE username = 'krishna_bansal'),
+    3500.00,
+    '2026-12'
+);
+
 COMMIT;
 
 -- ============================================================================

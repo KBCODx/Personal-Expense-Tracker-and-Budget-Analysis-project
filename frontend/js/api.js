@@ -77,6 +77,24 @@
         method: "DELETE"
       });
     },
+    getBudgetOverview(month) {
+      return request(`/api/budgets/overview${buildQuery({ month })}`);
+    },
+    setOverallBudget(monthly_budget, budget_month) {
+      return request("/api/budgets/overall", {
+        method: "POST",
+        body: JSON.stringify({ monthly_budget, budget_month })
+      });
+    },
+    setCategoryBudget(category_id, monthly_limit, budget_month) {
+      return request("/api/budgets/category", {
+        method: "POST",
+        body: JSON.stringify({ category_id, monthly_limit, budget_month })
+      });
+    },
+    checkCategoryBudget(category_id, month) {
+      return request(`/api/budgets/check${buildQuery({ category_id, month })}`);
+    },
     checkDbHealth() {
       return request("/api/health/db");
     }

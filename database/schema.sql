@@ -9,10 +9,12 @@
 -- ----------------------------------------------------------------------------
 -- Optional Cleanup (Uncomment and run with F5 if recreating from scratch)
 -- ----------------------------------------------------------------------------
+-- DROP TABLE overall_budgets CASCADE CONSTRAINTS;
 -- DROP TABLE budgets CASCADE CONSTRAINTS;
 -- DROP TABLE transactions CASCADE CONSTRAINTS;
 -- DROP TABLE categories CASCADE CONSTRAINTS;
 -- DROP TABLE users CASCADE CONSTRAINTS;
+-- DROP SEQUENCE seq_overall_budgets_id;
 -- DROP SEQUENCE seq_budgets_id;
 -- DROP SEQUENCE seq_transactions_id;
 -- DROP SEQUENCE seq_categories_id;
@@ -79,6 +81,21 @@ CREATE TABLE budgets (
 );
 
 -- ============================================================================
+-- 4b. OVERALL_BUDGETS Table (User-Level Monthly Budget Cap)
+-- ============================================================================
+CREATE TABLE overall_budgets (
+    overall_budget_id NUMBER(10)    CONSTRAINT pk_overall_budgets PRIMARY KEY,
+    user_id           NUMBER(10)    CONSTRAINT nn_ob_user_id NOT NULL,
+    monthly_budget    NUMBER(12, 2) CONSTRAINT nn_ob_limit NOT NULL,
+    budget_month      VARCHAR2(7)   CONSTRAINT nn_ob_month NOT NULL,
+    updated_at        TIMESTAMP     DEFAULT SYSTIMESTAMP CONSTRAINT nn_ob_updated_at NOT NULL,
+    CONSTRAINT fk_ob_user        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
+    CONSTRAINT chk_ob_limit      CHECK (monthly_budget > 0),
+    CONSTRAINT chk_ob_month      CHECK (REGEXP_LIKE(budget_month, '^\d{4}-(0[1-9]|1[0-2])$')),
+    CONSTRAINT uq_ob_user_month  UNIQUE (user_id, budget_month)
+);
+
+-- ============================================================================
 -- 5. Sequences for Primary Key Generation
 -- ============================================================================
 CREATE SEQUENCE seq_users_id
@@ -100,6 +117,12 @@ CREATE SEQUENCE seq_transactions_id
     NOCYCLE;
 
 CREATE SEQUENCE seq_budgets_id
+    START WITH 1
+    INCREMENT BY 1
+    NOCACHE
+    NOCYCLE;
+
+CREATE SEQUENCE seq_overall_budgets_id
     START WITH 1
     INCREMENT BY 1
     NOCACHE
