@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports — FinTrack Personal Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">FT</div>
+        <div class="brand-text">
+          <h1>FinTrack</h1>
+          <span>Expense &amp; Budget Suite</span>
+        </div>
+      </div>
+
+      <div class="sidebar-label">Menu</div>
+      <nav class="sidebar-nav">
+        <a href="dashboard.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="add-expense.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+          <span>Add Expense</span>
+        </a>
+        <a href="transactions.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+          <span>View Transactions</span>
+        </a>
+        <a href="manage-budget.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+          <span>Manage Budget</span>
+        </a>
+        <a href="reports.html" class="nav-link active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          <span>Reports</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-health-card">
+          <div class="sidebar-health-header">
+            <span>Monthly Budget Health</span>
+            <span id="sidebarHealthPct" class="sidebar-health-pct">0%</span>
+          </div>
+          <div class="sidebar-progress-track">
+            <div id="sidebarHealthFill" class="sidebar-progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="sidebarHealthCaption" class="sidebar-health-caption">Loading budget...</p>
+        </div>
+        <button id="resetDemoBtn" type="button" class="btn-reset-demo">Reset Sample Data</button>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggle" class="menu-toggle" type="button" aria-label="Toggle navigation">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="page-heading">
+            <h2>Budget Analysis &amp; Reports</h2>
+            <p>Variance analysis, cashflow trends &amp; downloadable financial statements</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <select id="monthSelector" class="select-control topbar-select" aria-label="Select Month"></select>
+          <button id="printReportBtn" type="button" class="btn btn-secondary">Print / PDF</button>
+          <button id="downloadReportCsvBtn" type="button" class="btn btn-primary">Download CSV</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <!-- Report KPIs -->
+        <section class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Monthly Income</span></div>
+            <div id="repIncome" class="kpi-value" style="color: #059669;">$0.00</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Monthly Expenses</span></div>
+            <div id="repExpenses" class="kpi-value" style="color: #dc2626;">$0.00</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Savings Rate</span></div>
+            <div id="repSavingsRate" class="kpi-value">0%</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span class="kpi-label">Budget Variance</span></div>
+            <div id="repVariance" class="kpi-value">$0.00</div>
+          </article>
+        </section>
+
+        <!-- Analytical Charts -->
+        <section class="charts-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Budget vs Actual by Category</h3>
+                <p class="card-subtitle">Compare allocated targets against actual spending</p>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="budgetVsActualChart"></canvas>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">6-Month Income vs Expenses</h3>
+                <p class="card-subtitle">Net cashflow trajectory over recent months</p>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="incomeVsExpenseChart"></canvas>
+            </div>
+          </article>
+        </section>
+
+        <!-- Category Variance Table -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Category Variance Breakdown</h3>
+              <p class="card-subtitle">Detailed budget performance for the selected month</p>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th class="text-right">Budgeted</th>
+                  <th class="text-right">Actual Spent</th>
+                  <th class="text-right">Variance</th>
+                  <th class="text-right">Utilization</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="varianceTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../frontend/js/data.js"></script>
+  <script src="../frontend/js/layout.js"></script>
+  <script src="../frontend/js/charts.js"></script>
+  <script src="../frontend/js/reports.js"></script>
+</body>
+</html>

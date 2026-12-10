@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — FinTrack Personal Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../static/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">FT</div>
+        <div class="brand-text">
+          <h1>FinTrack</h1>
+          <span>Expense &amp; Budget Suite</span>
+        </div>
+      </div>
+
+      <div class="sidebar-label">Menu</div>
+      <nav class="sidebar-nav">
+        <a href="dashboard.html" class="nav-link active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="add-expense.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+          <span>Add Expense</span>
+        </a>
+        <a href="transactions.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+          <span>View Transactions</span>
+        </a>
+        <a href="manage-budget.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+          <span>Manage Budget</span>
+        </a>
+        <a href="reports.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          <span>Reports</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-health-card">
+          <div class="sidebar-health-header">
+            <span>Monthly Budget Health</span>
+            <span id="sidebarHealthPct" class="sidebar-health-pct">0%</span>
+          </div>
+          <div class="sidebar-progress-track">
+            <div id="sidebarHealthFill" class="sidebar-progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="sidebarHealthCaption" class="sidebar-health-caption">Loading budget...</p>
+        </div>
+        <button id="resetDemoBtn" type="button" class="btn-reset-demo">Reset Sample Data</button>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggle" class="menu-toggle" type="button" aria-label="Toggle navigation">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="page-heading">
+            <h2>Financial Overview</h2>
+            <p>Track income, monthly expenses, budget utilization &amp; spending insights</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <select id="monthSelector" class="select-control topbar-select" aria-label="Select Month"></select>
+          <a href="add-expense.html" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span class="btn-text-hide">Add Expense</span>
+          </a>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <!-- Budget Warning Section (>80% threshold) -->
+        <section id="budgetWarningSection" class="alert-banner hidden" aria-live="polite">
+          <div class="alert-banner-left">
+            <div class="alert-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <div class="alert-content">
+              <h3 id="warningTitle">Budget Threshold Alert: Spending Exceeds 80%</h3>
+              <p id="warningMessage"></p>
+              <div id="warningTags" class="alert-tags"></div>
+            </div>
+          </div>
+          <div class="alert-actions">
+            <a href="manage-budget.html" class="btn btn-secondary btn-sm">Adjust Budget</a>
+            <a href="transactions.html" class="btn btn-primary btn-sm">Review Expenses</a>
+          </div>
+        </section>
+
+        <!-- 4 Summary KPI Cards -->
+        <section class="kpi-grid" aria-label="Key Financial Metrics">
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Total Income</span>
+              <div class="kpi-icon income">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+              </div>
+            </div>
+            <div id="kpiIncome" class="kpi-value">$0.00</div>
+            <div class="kpi-meta">
+              <span id="kpiIncomeCount">0 deposits this month</span>
+              <span class="pill pill-success">Inflow</span>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Total Expenses</span>
+              <div class="kpi-icon expense">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
+              </div>
+            </div>
+            <div id="kpiExpenses" class="kpi-value">$0.00</div>
+            <div class="kpi-meta">
+              <span id="kpiExpenseCount">0 transactions</span>
+              <span id="kpiExpenseBadge" class="pill pill-neutral">0% of budget</span>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Remaining Balance</span>
+              <div class="kpi-icon balance">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </div>
+            </div>
+            <div id="kpiBalance" class="kpi-value">$0.00</div>
+            <div class="kpi-meta">
+              <span>Net cashflow (Income - Spend)</span>
+              <span id="kpiSavingsBadge" class="pill pill-info">0% saved</span>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Monthly Budget</span>
+              <div class="kpi-icon budget">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </div>
+            </div>
+            <div id="kpiBudget" class="kpi-value">$0.00</div>
+            <div class="kpi-meta">
+              <span id="kpiBudgetRemaining">$0.00 left in cap</span>
+              <a href="manage-budget.html" class="pill pill-neutral">Edit Cap</a>
+            </div>
+          </article>
+        </section>
+
+        <!-- Budget Progress Indicator Section -->
+        <section class="progress-card-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Monthly Budget Progress</h3>
+                <p class="card-subtitle">Overall utilization against monthly target</p>
+              </div>
+              <span id="overallBudgetPill" class="pill pill-success">Healthy</span>
+            </div>
+            <div class="overall-budget-stats">
+              <div>
+                <span id="progressSpentAmount" class="spent">$0.00</span>
+                <span class="limit">spent of <strong id="progressBudgetLimit">$0.00</strong></span>
+              </div>
+              <strong id="progressPctLabel">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div id="overallProgressFill" class="progress-fill healthy" style="width: 0%"></div>
+            </div>
+            <p id="overallProgressNote" class="card-subtitle" style="margin-top: 12px;"></p>
+            <div style="display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap;">
+              <a href="manage-budget.html" class="btn btn-secondary btn-sm">Manage Category Limits</a>
+              <a href="reports.html" class="btn btn-secondary btn-sm">Detailed Analysis</a>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Top Category Utilization</h3>
+                <p class="card-subtitle">Categories closest to or exceeding their monthly budget</p>
+              </div>
+              <a href="manage-budget.html" class="btn btn-secondary btn-sm">View All</a>
+            </div>
+            <div id="categoryProgressList" class="budget-breakdown-list"></div>
+          </article>
+        </section>
+
+        <!-- Charts Section -->
+        <section class="charts-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Monthly Expense Trend</h3>
+                <p class="card-subtitle">6-month spending history vs monthly budget threshold</p>
+              </div>
+              <a href="reports.html" class="btn btn-secondary btn-sm">Open Reports</a>
+            </div>
+            <div class="chart-container">
+              <canvas id="monthlyExpenseChart"></canvas>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Category-Wise Expenses</h3>
+                <p class="card-subtitle">Spending distribution for the selected month</p>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="categoryPieChart"></canvas>
+            </div>
+          </article>
+        </section>
+
+        <!-- Recent Transactions Table -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Recent Transactions</h3>
+              <p class="card-subtitle">Latest activity recorded in the selected month</p>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <a href="add-expense.html" class="btn btn-primary btn-sm">+ Add New</a>
+              <a href="transactions.html" class="btn btn-secondary btn-sm">View All Transactions</a>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Category</th>
+                  <th>Payment Method</th>
+                  <th>Type</th>
+                  <th class="text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="recentTransactionsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../frontend/js/data.js"></script>
+  <script src="../frontend/js/layout.js"></script>
+  <script src="../frontend/js/charts.js"></script>
+  <script src="../frontend/js/dashboard.js"></script>
+</body>
+</html>
