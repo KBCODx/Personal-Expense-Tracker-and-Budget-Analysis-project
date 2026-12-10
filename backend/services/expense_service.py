@@ -16,6 +16,7 @@ from backend.database import (
     execute_query,
     get_connection,
 )
+from backend.services.categorizer import categorize_expense
 
 
 class ValidationError(Exception):
@@ -199,12 +200,23 @@ def validate_transaction_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     except ValueError as exc:
         raise ValidationError("Transaction date must be a valid date in YYYY-MM-DD format.") from exc
 
-    # Category (verify existence and matching type in Oracle)
-    category = _resolve_category(
-        payload.get("category_id"),
-        payload.get("category_name") or payload.get("category"),
-        tx_type,
-    )
+    # Category (use explicit user selection if given; otherwise auto-categorize Expense descriptions)
+    raw_cat_id = payload.get("category_id")
+    raw_cat_name = payload.get("category_name") or payload.get("category")
+
+    if raw_cat_id in (None, "") and not (raw_cat_name and str(raw_cat_name).strip()):
+        if tx_type == "Expense":
+            suggestion = categorize_expense(description, list_categories("Expense"))
+            if suggestion.get("category_id"):
+                raw_cat_id = suggestion["category_id"]
+            else:
+                raise ValidationError(
+                    "Could not auto-categorize this description. Please select a category manually."
+                )
+        else:
+            raise ValidationError("Category is required.")
+
+    category = _resolve_category(raw_cat_id, raw_cat_name, tx_type)
 
     user_id = resolve_user_id(payload.get("user_id"))
 

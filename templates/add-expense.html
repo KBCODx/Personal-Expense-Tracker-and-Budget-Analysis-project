@@ -104,19 +104,25 @@
             </div>
 
             <div id="presetWrapper">
-              <div class="form-label" style="margin-bottom: 8px;">Quick Expense Presets</div>
+              <div class="form-label" style="margin-bottom: 8px;">Quick Expense Presets (Test Auto-Categorization)</div>
               <div class="preset-row">
-                <button type="button" class="preset-chip" data-title="Morning Coffee & Pastry" data-amount="8.75" data-category="Food & Dining">Coffee ($8.75)</button>
-                <button type="button" class="preset-chip" data-title="Weekly Grocery Run" data-amount="95.00" data-category="Food & Dining">Groceries ($95)</button>
-                <button type="button" class="preset-chip" data-title="Fuel Refill" data-amount="52.00" data-category="Transportation">Fuel ($52)</button>
-                <button type="button" class="preset-chip" data-title="Online Shopping Order" data-amount="75.00" data-category="Shopping">Shopping ($75)</button>
+                <button type="button" class="preset-chip" data-title="Swiggy Dinner Order" data-amount="28.50">Swiggy ($28.50)</button>
+                <button type="button" class="preset-chip" data-title="Uber Metro Station Ride" data-amount="18.00">Uber ($18.00)</button>
+                <button type="button" class="preset-chip" data-title="Amazon Wireless Mouse" data-amount="45.00">Amazon ($45.00)</button>
+                <button type="button" class="preset-chip" data-title="Electricity & Water Bill" data-amount="110.00">Electricity ($110)</button>
+                <button type="button" class="preset-chip" data-title="Apollo Pharmacy Medicine" data-amount="32.00">Medicine ($32)</button>
+                <button type="button" class="preset-chip" data-title="Custom Local Vendor Misc" data-amount="15.00">Unknown Desc ($15)</button>
               </div>
             </div>
 
             <form id="transactionForm" class="form-grid" novalidate>
               <div class="form-group full-width">
                 <label class="form-label" for="txTitle">Description *</label>
-                <input id="txTitle" class="input-control" type="text" maxlength="255" placeholder="e.g., Trader Joe's Groceries" required />
+                <input id="txTitle" class="input-control" type="text" maxlength="255" placeholder="e.g., Swiggy lunch, Uber ride, Amazon order, Electricity bill..." required />
+                <div id="autoCatHintRow" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:4px;">
+                  <span id="autoCatBadge" class="pill pill-neutral">Type a description for automatic category suggestion</span>
+                  <button id="reRunAutoCatBtn" type="button" class="btn btn-secondary btn-sm" style="display:none;">Re-apply Auto-Suggest</button>
+                </div>
               </div>
 
               <div class="form-group">
@@ -130,7 +136,13 @@
               </div>
 
               <div class="form-group full-width">
-                <label class="form-label" for="txCategory">Category *</label>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                  <label class="form-label" for="txCategory">Category *</label>
+                  <label id="manualModeToggleLabel" style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; color:var(--text-secondary); cursor:pointer;">
+                    <input id="manualCategoryToggle" type="checkbox" />
+                    <span>Manual category selection</span>
+                  </label>
+                </div>
                 <select id="txCategory" class="select-control" required></select>
               </div>
 
@@ -151,7 +163,7 @@
                 <span id="impactStatusPill" class="pill pill-info">Live</span>
               </div>
 
-              <div class="kpi-grid" style="grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div class="kpi-grid kpi-grid-2 kpi-grid-compact">
                 <div style="padding: 12px; background: var(--bg-subtle); border-radius: 10px; border: 1px solid var(--border-color);">
                   <div class="kpi-label">Month Income</div>
                   <div id="previewIncome" class="kpi-value" style="font-size: 1.2rem; color: #059669; margin-top: 4px;">$0.00</div>

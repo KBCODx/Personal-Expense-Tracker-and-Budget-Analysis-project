@@ -4,7 +4,7 @@ import atexit
 from pathlib import Path
 import sys
 
-from flask import Flask, jsonify, redirect, send_from_directory
+from flask import Flask, jsonify, redirect, request, send_from_directory
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -59,6 +59,18 @@ def create_app() -> Flask:
     @app.errorhandler(DatabaseError)
     def handle_db_error(exc: DatabaseError):
         return jsonify({"success": False, "error": "Oracle database error", "message": str(exc)}), 500
+
+    @app.errorhandler(404)
+    def handle_not_found(exc):
+        if request.path.startswith("/api/"):
+            return jsonify({"success": False, "message": "API endpoint not found."}), 404
+        return exc
+
+    @app.errorhandler(405)
+    def handle_method_not_allowed(exc):
+        if request.path.startswith("/api/"):
+            return jsonify({"success": False, "message": "HTTP method not allowed for this endpoint."}), 405
+        return exc
 
     atexit.register(close_pool)
     return app

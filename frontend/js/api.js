@@ -69,6 +69,12 @@
         body: JSON.stringify(payload)
       });
     },
+    categorizeExpense(description) {
+      return request("/api/transactions/categorize", {
+        method: "POST",
+        body: JSON.stringify({ description })
+      });
+    },
     updateTransaction(id, payload) {
       return request(`/api/transactions/${encodeURIComponent(id)}`, {
         method: "PUT",

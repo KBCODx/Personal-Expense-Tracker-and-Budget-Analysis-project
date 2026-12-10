@@ -2,6 +2,7 @@
 
 from flask import Blueprint, jsonify, request
 
+from backend.services.categorizer import categorize_expense
 from backend.services.expense_service import (
     NotFoundError,
     ValidationError,
@@ -14,6 +15,20 @@ from backend.services.expense_service import (
 )
 
 expense_bp = Blueprint("expense_bp", __name__)
+
+
+@expense_bp.route("/api/transactions/categorize", methods=["POST", "GET"])
+def api_categorize_expense():
+    """Suggest an expense category from a transaction description using keyword rules."""
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        description = payload.get("description", "")
+    else:
+        description = request.args.get("description", "")
+
+    categories = list_categories("Expense")
+    result = categorize_expense(description, categories)
+    return jsonify({"success": True, **result}), 200
 
 
 @expense_bp.route("/api/categories", methods=["GET"])

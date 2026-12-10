@@ -1,10 +1,13 @@
 /**
- * FinTrack Add Expense / Income Page Controller (Oracle Database backed)
+ * FinTrack Add Expense / Income Page Controller
+ * Supports keyword-based automatic categorization with manual override and Oracle persistence.
  */
 (function () {
   const { FinTrackAPI, FinTrackUI } = window;
   let activeType = "Expense";
   let allCategories = [];
+  let manualOverride = false;
+  let suggestTimer = null;
 
   function escapeHtml(str) {
     return String(str)
@@ -31,32 +34,105 @@
     document.getElementById("formAlertBanner").classList.add("hidden");
   }
 
-  function populateCategoryOptions() {
+  function updateAutoCatBadge(text, pillClass = "pill-neutral", showReRun = false) {
+    const badge = document.getElementById("autoCatBadge");
+    const reRunBtn = document.getElementById("reRunAutoCatBtn");
+    if (badge) {
+      badge.textContent = text;
+      badge.className = `pill ${pillClass}`;
+    }
+    if (reRunBtn) {
+      reRunBtn.style.display = showReRun ? "inline-flex" : "none";
+    }
+  }
+
+  function populateCategoryOptions(preserveSelection = false) {
     const select = document.getElementById("txCategory");
+    const previousValue = preserveSelection ? select.value : "";
     const matching = allCategories.filter((c) => c.category_type === activeType);
+
     if (!matching.length) {
       select.innerHTML = `<option value="">No ${activeType} categories available</option>`;
       return;
     }
-    select.innerHTML = matching
-      .map(
-        (c) =>
-          `<option value="${c.category_id}">${escapeHtml(c.category_name)}</option>`
-      )
-      .join("");
+
+    const placeholder =
+      activeType === "Expense"
+        ? `<option value="">-- Select Category Manually --</option>`
+        : "";
+    select.innerHTML =
+      placeholder +
+      matching
+        .map(
+          (c) =>
+            `<option value="${c.category_id}">${escapeHtml(c.category_name)}</option>`
+        )
+        .join("");
+
+    if (previousValue && matching.some((c) => String(c.category_id) === previousValue)) {
+      select.value = previousValue;
+    }
+  }
+
+  async function runAutoCategorize(force = false) {
+    if (activeType !== "Expense") return;
+    const manualToggle = document.getElementById("manualCategoryToggle");
+    if (!force && (manualOverride || manualToggle?.checked)) {
+      return;
+    }
+
+    const description = document.getElementById("txTitle").value.trim();
+    const select = document.getElementById("txCategory");
+
+    if (!description) {
+      select.value = "";
+      updateAutoCatBadge("Type a description for automatic category suggestion", "pill-neutral", false);
+      return;
+    }
+
+    try {
+      const res = await FinTrackAPI.categorizeExpense(description);
+      if (res.matched && res.category_id) {
+        select.value = String(res.category_id);
+        updateAutoCatBadge(
+          `Auto-suggested: ${res.category_name} (matched "${res.matched_keyword}")`,
+          "pill-success",
+          false
+        );
+      } else {
+        select.value = res.category_id ? String(res.category_id) : "";
+        updateAutoCatBadge(
+          res.message || "Unknown description — please select a category manually",
+          "pill-warning",
+          false
+        );
+      }
+    } catch {
+      updateAutoCatBadge("Manual selection ready (Oracle offline)", "pill-neutral", false);
+    }
   }
 
   function updateTypeUI() {
     const presetWrapper = document.getElementById("presetWrapper");
     const submitBtn = document.getElementById("submitTxBtn");
+    const hintRow = document.getElementById("autoCatHintRow");
+    const manualLabel = document.getElementById("manualModeToggleLabel");
 
     document.querySelectorAll(".type-toggle-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.type === activeType);
     });
 
-    presetWrapper.style.display = activeType === "Expense" ? "block" : "none";
-    submitBtn.textContent = activeType === "Expense" ? "Save Expense" : "Save Income";
-    populateCategoryOptions();
+    const isExpense = activeType === "Expense";
+    presetWrapper.style.display = isExpense ? "block" : "none";
+    hintRow.style.display = isExpense ? "flex" : "none";
+    manualLabel.style.display = isExpense ? "inline-flex" : "none";
+    submitBtn.textContent = isExpense ? "Save Expense" : "Save Income";
+    manualOverride = false;
+    document.getElementById("manualCategoryToggle").checked = false;
+    populateCategoryOptions(false);
+    if (isExpense) {
+      runAutoCategorize(true);
+    }
   }
 
   async function loadCategoriesAndSummary() {
@@ -64,7 +140,7 @@
     try {
       const catRes = await FinTrackAPI.getCategories();
       allCategories = catRes.categories || [];
-      populateCategoryOptions();
+      populateCategoryOptions(false);
       dbBadge.textContent = "Oracle Connected";
       dbBadge.className = "pill pill-success";
       hideFormBanner();
@@ -73,7 +149,7 @@
       dbBadge.className = "pill pill-danger";
       showFormBanner("Oracle Database Connection Error", err.message, "critical");
       allCategories = [];
-      populateCategoryOptions();
+      populateCategoryOptions(false);
     }
 
     await refreshOracleSummaryAndRecent();
@@ -127,6 +203,10 @@
     const dateInput = document.getElementById("txDate");
     dateInput.value = "2026-12-10";
 
+    const manualToggle = document.getElementById("manualCategoryToggle");
+    const catSelect = document.getElementById("txCategory");
+    const titleInput = document.getElementById("txTitle");
+
     document.querySelectorAll(".type-toggle-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeType = btn.dataset.type;
@@ -134,18 +214,47 @@
       });
     });
 
+    titleInput.addEventListener("input", () => {
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(() => runAutoCategorize(false), 180);
+    });
+
+    catSelect.addEventListener("change", () => {
+      if (activeType !== "Expense") return;
+      manualOverride = true;
+      manualToggle.checked = true;
+      const selectedLabel = catSelect.options[catSelect.selectedIndex]?.text || "";
+      if (catSelect.value) {
+        updateAutoCatBadge(`Manual selection: ${selectedLabel}`, "pill-info", true);
+      } else {
+        updateAutoCatBadge("Select a category manually", "pill-warning", true);
+      }
+    });
+
+    manualToggle.addEventListener("change", () => {
+      manualOverride = manualToggle.checked;
+      if (!manualOverride) {
+        runAutoCategorize(true);
+      } else {
+        updateAutoCatBadge("Manual category selection enabled", "pill-info", true);
+      }
+    });
+
+    document.getElementById("reRunAutoCatBtn").addEventListener("click", () => {
+      manualOverride = false;
+      manualToggle.checked = false;
+      runAutoCategorize(true);
+    });
+
     document.querySelectorAll(".preset-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
+      chip.addEventListener("click", async () => {
         activeType = "Expense";
+        manualOverride = false;
+        manualToggle.checked = false;
         updateTypeUI();
-        document.getElementById("txTitle").value = chip.dataset.title;
+        titleInput.value = chip.dataset.title;
         document.getElementById("txAmount").value = chip.dataset.amount;
-        const match = allCategories.find(
-          (c) => c.category_type === "Expense" && c.category_name === chip.dataset.category
-        );
-        if (match) {
-          document.getElementById("txCategory").value = String(match.category_id);
-        }
+        await runAutoCategorize(true);
       });
     });
 
@@ -154,7 +263,10 @@
     document.getElementById("clearFormBtn").addEventListener("click", () => {
       document.getElementById("transactionForm").reset();
       dateInput.value = "2026-12-10";
-      populateCategoryOptions();
+      manualOverride = false;
+      manualToggle.checked = false;
+      populateCategoryOptions(false);
+      updateAutoCatBadge("Type a description for automatic category suggestion", "pill-neutral", false);
       hideFormBanner();
     });
 
@@ -162,11 +274,11 @@
       e.preventDefault();
       hideFormBanner();
 
-      const description = document.getElementById("txTitle").value.trim();
+      const description = titleInput.value.trim();
       const rawAmount = document.getElementById("txAmount").value;
       const amount = Number(rawAmount);
-      const transaction_date = document.getElementById("txDate").value;
-      const category_id = document.getElementById("txCategory").value;
+      const transaction_date = dateInput.value;
+      const category_id = catSelect.value;
 
       if (!description) {
         FinTrackUI.showToast("Description is required.", "error");
@@ -188,8 +300,12 @@
         return;
       }
       if (!category_id) {
-        FinTrackUI.showToast("Please select a category.", "error");
-        showFormBanner("Validation Error", "A valid category from Oracle Database is required.", "critical");
+        FinTrackUI.showToast("Please select a category manually.", "error");
+        showFormBanner(
+          "Category Required",
+          "No category was auto-matched. Please choose a category from the dropdown.",
+          "critical"
+        );
         return;
       }
 
@@ -211,7 +327,10 @@
         showFormBanner("Transaction Saved", res.message, "info");
         document.getElementById("transactionForm").reset();
         dateInput.value = transaction_date;
-        populateCategoryOptions();
+        manualOverride = false;
+        manualToggle.checked = false;
+        populateCategoryOptions(false);
+        updateAutoCatBadge("Type a description for automatic category suggestion", "pill-neutral", false);
         FinTrackUI.setSelectedMonth(transaction_date.slice(0, 7));
         FinTrackUI.notifyDataChanged("transaction-created");
         FinTrackUI.refreshSidebarHealthFromOracle();
