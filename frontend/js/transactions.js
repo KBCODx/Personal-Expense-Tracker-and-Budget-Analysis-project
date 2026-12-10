@@ -225,26 +225,51 @@
 
     document.getElementById("closeEditModal").addEventListener("click", closeEditModal);
     document.getElementById("cancelEditBtn").addEventListener("click", closeEditModal);
+    document.getElementById("editModal").addEventListener("click", (e) => {
+      if (e.target.id === "editModal") closeEditModal();
+    });
+
+    ["editTxTitle", "editTxAmount", "editTxDate", "editTxCategory"].forEach((id) => {
+      const el = document.getElementById(id);
+      el?.addEventListener("input", () => FinTrackUI.clearFieldError(el));
+      el?.addEventListener("change", () => FinTrackUI.clearFieldError(el));
+    });
 
     document.getElementById("editTransactionForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const id = Number(document.getElementById("editTxId").value);
-      const description = document.getElementById("editTxTitle").value.trim();
-      const amount = Number(document.getElementById("editTxAmount").value);
-      const transaction_date = document.getElementById("editTxDate").value;
-      const transaction_type = document.getElementById("editTxType").value;
-      const category_id = Number(document.getElementById("editTxCategory").value);
+      FinTrackUI.clearFormErrors(e.currentTarget);
 
+      const id = Number(document.getElementById("editTxId").value);
+      const titleEl = document.getElementById("editTxTitle");
+      const amountEl = document.getElementById("editTxAmount");
+      const dateEl = document.getElementById("editTxDate");
+      const catEl = document.getElementById("editTxCategory");
+
+      const description = titleEl.value.trim();
+      const amount = Number(amountEl.value);
+      const transaction_date = dateEl.value;
+      const transaction_type = document.getElementById("editTxType").value;
+      const category_id = Number(catEl.value);
+
+      let hasError = false;
       if (!description) {
-        FinTrackUI.showToast("Description cannot be empty.", "error");
-        return;
+        FinTrackUI.setFieldError(titleEl, "Description cannot be empty.");
+        hasError = true;
       }
-      if (!Number.isFinite(amount) || amount <= 0) {
-        FinTrackUI.showToast("Amount must be greater than zero.", "error");
-        return;
+      if (!amountEl.value || !Number.isFinite(amount) || amount <= 0) {
+        FinTrackUI.setFieldError(amountEl, "Amount must be greater than zero.");
+        hasError = true;
       }
       if (!transaction_date) {
-        FinTrackUI.showToast("Date is required.", "error");
+        FinTrackUI.setFieldError(dateEl, "Date is required.");
+        hasError = true;
+      }
+      if (!category_id) {
+        FinTrackUI.setFieldError(catEl, "Select a valid category.");
+        hasError = true;
+      }
+      if (hasError) {
+        FinTrackUI.showToast("Please fix the highlighted fields.", "error");
         return;
       }
 
@@ -272,6 +297,15 @@
 
     document.getElementById("closeDeleteModal").addEventListener("click", closeDeleteModal);
     document.getElementById("cancelDeleteBtn").addEventListener("click", closeDeleteModal);
+    document.getElementById("deleteModal").addEventListener("click", (e) => {
+      if (e.target.id === "deleteModal") closeDeleteModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeEditModal();
+        closeDeleteModal();
+      }
+    });
 
     document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
       if (!pendingDeleteId) return;

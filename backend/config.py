@@ -11,8 +11,15 @@ load_dotenv(BASE_DIR / ".env")
 class Config:
     """Central Flask and Oracle Database configuration."""
 
-    SECRET_KEY = os.getenv("SECRET_KEY", os.urandom(24).hex())
+    _raw_secret = os.getenv("SECRET_KEY", "").strip()
+    SECRET_KEY = (
+        _raw_secret
+        if _raw_secret and _raw_secret != "replace-with-a-strong-random-secret-key"
+        else os.urandom(32).hex()
+    )
     DEBUG = os.getenv("FLASK_DEBUG", "0").lower() in ("1", "true", "yes")
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
 
     # Oracle Database settings (never hardcode passwords)
     ORACLE_USER = os.getenv("ORACLE_USER", "").strip()

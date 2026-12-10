@@ -184,11 +184,18 @@
       renderBudgetPage();
     });
 
+    document.getElementById("overallBudgetInput").addEventListener("input", (e) => {
+      FinTrackUI.clearFieldError(e.target);
+    });
+
     document.getElementById("overallBudgetForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const val = parseFloat(document.getElementById("overallBudgetInput").value);
+      const inputEl = document.getElementById("overallBudgetInput");
+      FinTrackUI.clearFieldError(inputEl);
+      const val = parseFloat(inputEl.value);
       const month = monthSelect.value;
       if (isNaN(val) || val <= 0) {
+        FinTrackUI.setFieldError(inputEl, "Enter a positive monthly budget cap.");
         FinTrackUI.showToast("Please enter a valid positive budget cap.", "error");
         return;
       }
@@ -214,14 +221,26 @@
 
     document.getElementById("closeCatModal").addEventListener("click", closeModal);
     document.getElementById("cancelCatModal").addEventListener("click", closeModal);
+    document.getElementById("categoryBudgetModal").addEventListener("click", (e) => {
+      if (e.target.id === "categoryBudgetModal") closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+    document.getElementById("editCatLimit").addEventListener("input", (e) => {
+      FinTrackUI.clearFieldError(e.target);
+    });
 
     document.getElementById("categoryBudgetForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const limitEl = document.getElementById("editCatLimit");
+      FinTrackUI.clearFieldError(limitEl);
       const categoryId = Number(document.getElementById("editCatName").value);
-      const limit = parseFloat(document.getElementById("editCatLimit").value);
+      const limit = parseFloat(limitEl.value);
       const month = monthSelect.value;
 
       if (isNaN(limit) || limit <= 0) {
+        FinTrackUI.setFieldError(limitEl, "Enter a valid positive limit.");
         FinTrackUI.showToast("Enter a valid positive category limit.", "error");
         return;
       }

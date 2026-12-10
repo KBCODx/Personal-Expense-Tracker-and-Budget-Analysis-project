@@ -79,6 +79,14 @@ def _maybe_init_thick_mode() -> None:
             ) from exc
 
 
+def _sanitize_error_message(msg: str) -> str:
+    """Ensure database passwords are never exposed in logs or API responses."""
+    text = str(msg)
+    if Config.ORACLE_PASSWORD:
+        text = text.replace(Config.ORACLE_PASSWORD, "***")
+    return text
+
+
 def init_pool() -> oracledb.ConnectionPool:
     """Create and cache the Oracle connection pool."""
     global _pool
@@ -101,7 +109,7 @@ def init_pool() -> oracledb.ConnectionPool:
         return _pool
     except oracledb.Error as exc:
         raise DatabaseConnectionError(
-            f"Unable to create Oracle connection pool for DSN '{dsn}': {exc}"
+            f"Unable to create Oracle connection pool for DSN '{dsn}': {_sanitize_error_message(exc)}"
         ) from exc
 
 

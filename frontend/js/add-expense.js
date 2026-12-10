@@ -261,7 +261,9 @@
     dateInput.addEventListener("change", refreshOracleSummaryAndRecent);
 
     document.getElementById("clearFormBtn").addEventListener("click", () => {
-      document.getElementById("transactionForm").reset();
+      const form = document.getElementById("transactionForm");
+      form.reset();
+      FinTrackUI.clearFormErrors(form);
       dateInput.value = "2026-12-10";
       manualOverride = false;
       manualToggle.checked = false;
@@ -270,42 +272,49 @@
       hideFormBanner();
     });
 
+    ["txTitle", "txAmount", "txDate", "txCategory"].forEach((id) => {
+      const el = document.getElementById(id);
+      el?.addEventListener("input", () => FinTrackUI.clearFieldError(el));
+      el?.addEventListener("change", () => FinTrackUI.clearFieldError(el));
+    });
+
     document.getElementById("transactionForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       hideFormBanner();
+      const form = e.currentTarget;
+      FinTrackUI.clearFormErrors(form);
 
+      const amountEl = document.getElementById("txAmount");
       const description = titleInput.value.trim();
-      const rawAmount = document.getElementById("txAmount").value;
+      const rawAmount = amountEl.value;
       const amount = Number(rawAmount);
       const transaction_date = dateInput.value;
       const category_id = catSelect.value;
 
+      let hasError = false;
       if (!description) {
-        FinTrackUI.showToast("Description is required.", "error");
-        showFormBanner("Validation Error", "Please enter a transaction description.", "critical");
-        return;
+        FinTrackUI.setFieldError(titleInput, "Description is required.");
+        hasError = true;
+      } else if (description.length > 255) {
+        FinTrackUI.setFieldError(titleInput, "Description must be 255 characters or fewer.");
+        hasError = true;
       }
       if (!rawAmount || !Number.isFinite(amount) || amount <= 0) {
-        FinTrackUI.showToast("Amount must be greater than zero.", "error");
-        showFormBanner(
-          "Invalid Amount",
-          "Zero or negative transaction amounts are not allowed. Enter an amount greater than 0.",
-          "critical"
-        );
-        return;
+        FinTrackUI.setFieldError(amountEl, "Enter a valid amount greater than 0.");
+        hasError = true;
       }
       if (!transaction_date) {
-        FinTrackUI.showToast("Transaction date is required.", "error");
-        showFormBanner("Validation Error", "Please select a valid transaction date.", "critical");
-        return;
+        FinTrackUI.setFieldError(dateInput, "Select a valid date.");
+        hasError = true;
       }
       if (!category_id) {
-        FinTrackUI.showToast("Please select a category manually.", "error");
-        showFormBanner(
-          "Category Required",
-          "No category was auto-matched. Please choose a category from the dropdown.",
-          "critical"
-        );
+        FinTrackUI.setFieldError(catSelect, "Select a category.");
+        hasError = true;
+      }
+
+      if (hasError) {
+        FinTrackUI.showToast("Please fix the highlighted form errors.", "error");
+        showFormBanner("Validation Error", "Check the highlighted fields and try again.", "critical");
         return;
       }
 
