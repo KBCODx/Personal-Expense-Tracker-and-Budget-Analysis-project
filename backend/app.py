@@ -10,7 +10,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.config import BASE_DIR, Config
-from backend.database import DatabaseConfigError, DatabaseError, close_pool, test_connection
+from backend.database import DatabaseConfigError, DatabaseConnectionError, DatabaseError, close_pool, test_connection
+from backend.routes.expense_routes import expense_bp
 
 
 def create_app() -> Flask:
@@ -21,6 +22,7 @@ def create_app() -> Flask:
         static_folder=str(BASE_DIR / "static"),
     )
     app.config.from_object(Config)
+    app.register_blueprint(expense_bp)
 
     @app.route("/")
     def index():
@@ -42,11 +44,15 @@ def create_app() -> Flask:
 
     @app.errorhandler(DatabaseConfigError)
     def handle_db_config_error(exc: DatabaseConfigError):
-        return jsonify({"error": "Database configuration error", "message": str(exc)}), 500
+        return jsonify({"success": False, "error": "Database configuration error", "message": str(exc)}), 503
+
+    @app.errorhandler(DatabaseConnectionError)
+    def handle_db_conn_error(exc: DatabaseConnectionError):
+        return jsonify({"success": False, "error": "Oracle connection unavailable", "message": str(exc)}), 503
 
     @app.errorhandler(DatabaseError)
     def handle_db_error(exc: DatabaseError):
-        return jsonify({"error": "Oracle database error", "message": str(exc)}), 503
+        return jsonify({"success": False, "error": "Oracle database error", "message": str(exc)}), 500
 
     atexit.register(close_pool)
     return app

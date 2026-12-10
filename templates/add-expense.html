@@ -69,7 +69,7 @@
           </button>
           <div class="page-heading">
             <h2>Add Expense or Income</h2>
-            <p>Record a new transaction and preview its real-time impact on your budget</p>
+            <p>Record new transactions directly into Oracle Database with input validation</p>
           </div>
         </div>
         <div class="topbar-actions">
@@ -78,34 +78,45 @@
       </header>
 
       <main class="page-content">
+        <!-- Inline Notification Banner (Errors / Oracle Connection / Success) -->
+        <section id="formAlertBanner" class="alert-banner hidden" aria-live="polite">
+          <div class="alert-banner-left">
+            <div class="alert-content">
+              <h3 id="formAlertTitle">Notice</h3>
+              <p id="formAlertMessage"></p>
+            </div>
+          </div>
+        </section>
+
         <div class="split-layout">
           <section class="card">
             <div class="card-header">
               <div>
                 <h3 class="card-title">Transaction Details</h3>
-                <p class="card-subtitle">Fill out the form below (saved locally in sample mode)</p>
+                <p class="card-subtitle">Validated and stored securely in Oracle Database</p>
               </div>
+              <span id="dbStatusBadge" class="pill pill-neutral">Oracle DB</span>
             </div>
 
             <div class="type-toggle" role="group" aria-label="Transaction Type">
-              <button type="button" class="type-toggle-btn active" data-type="expense">Expense</button>
-              <button type="button" class="type-toggle-btn" data-type="income">Income</button>
+              <button type="button" class="type-toggle-btn active" data-type="Expense">Expense</button>
+              <button type="button" class="type-toggle-btn" data-type="Income">Income</button>
             </div>
 
             <div id="presetWrapper">
               <div class="form-label" style="margin-bottom: 8px;">Quick Expense Presets</div>
               <div class="preset-row">
-                <button type="button" class="preset-chip" data-title="Morning Coffee & Pastry" data-amount="8.75" data-category="Food & Dining" data-method="Debit Card">Coffee ($8.75)</button>
-                <button type="button" class="preset-chip" data-title="Weekly Grocery Run" data-amount="95.00" data-category="Food & Dining" data-method="Credit Card">Groceries ($95)</button>
-                <button type="button" class="preset-chip" data-title="Fuel Refill" data-amount="52.00" data-category="Transportation" data-method="Debit Card">Fuel ($52)</button>
-                <button type="button" class="preset-chip" data-title="Online Shopping Order" data-amount="75.00" data-category="Shopping" data-method="Credit Card">Shopping ($75)</button>
+                <button type="button" class="preset-chip" data-title="Morning Coffee & Pastry" data-amount="8.75" data-category="Food & Dining">Coffee ($8.75)</button>
+                <button type="button" class="preset-chip" data-title="Weekly Grocery Run" data-amount="95.00" data-category="Food & Dining">Groceries ($95)</button>
+                <button type="button" class="preset-chip" data-title="Fuel Refill" data-amount="52.00" data-category="Transportation">Fuel ($52)</button>
+                <button type="button" class="preset-chip" data-title="Online Shopping Order" data-amount="75.00" data-category="Shopping">Shopping ($75)</button>
               </div>
             </div>
 
-            <form id="transactionForm" class="form-grid">
+            <form id="transactionForm" class="form-grid" novalidate>
               <div class="form-group full-width">
-                <label class="form-label" for="txTitle">Description / Title *</label>
-                <input id="txTitle" class="input-control" type="text" placeholder="e.g., Trader Joe's Groceries" required />
+                <label class="form-label" for="txTitle">Description *</label>
+                <input id="txTitle" class="input-control" type="text" maxlength="255" placeholder="e.g., Trader Joe's Groceries" required />
               </div>
 
               <div class="form-group">
@@ -114,29 +125,13 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="txDate">Date *</label>
+                <label class="form-label" for="txDate">Transaction Date *</label>
                 <input id="txDate" class="input-control" type="date" required />
               </div>
 
-              <div class="form-group" id="categoryFieldGroup">
-                <label class="form-label" for="txCategory">Category *</label>
-                <select id="txCategory" class="select-control"></select>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="txMethod">Payment Method</label>
-                <select id="txMethod" class="select-control">
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="Debit Card">Debit Card</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Cash">Cash</option>
-                  <option value="Digital Wallet">Digital Wallet</option>
-                </select>
-              </div>
-
               <div class="form-group full-width">
-                <label class="form-label" for="txNotes">Notes (Optional)</label>
-                <textarea id="txNotes" class="textarea-control" rows="3" placeholder="Add receipt details, merchant, or memo..."></textarea>
+                <label class="form-label" for="txCategory">Category *</label>
+                <select id="txCategory" class="select-control" required></select>
               </div>
 
               <div class="form-group full-width" style="flex-direction: row; gap: 12px; margin-top: 6px;">
@@ -150,38 +145,20 @@
             <section class="card">
               <div class="card-header">
                 <div>
-                  <h3 class="card-title">Live Budget Impact Preview</h3>
-                  <p class="card-subtitle">See how this entry affects your selected month</p>
+                  <h3 class="card-title">Month Summary (Oracle)</h3>
+                  <p class="card-subtitle">Live totals for the selected transaction month</p>
                 </div>
-                <span id="impactStatusPill" class="pill pill-neutral">Preview</span>
+                <span id="impactStatusPill" class="pill pill-info">Live</span>
               </div>
 
-              <div class="budget-breakdown-list">
-                <div class="budget-row-item">
-                  <div class="budget-row-top">
-                    <span class="budget-row-name">Overall Monthly Budget</span>
-                    <span id="impactOverallText" class="budget-row-nums">$0 / $0</span>
-                  </div>
-                  <div class="progress-track sm">
-                    <div id="impactOverallFill" class="progress-fill healthy" style="width: 0%"></div>
-                  </div>
+              <div class="kpi-grid" style="grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="padding: 12px; background: var(--bg-subtle); border-radius: 10px; border: 1px solid var(--border-color);">
+                  <div class="kpi-label">Month Income</div>
+                  <div id="previewIncome" class="kpi-value" style="font-size: 1.2rem; color: #059669; margin-top: 4px;">$0.00</div>
                 </div>
-
-                <div id="impactCategoryBlock" class="budget-row-item" style="margin-top: 6px;">
-                  <div class="budget-row-top">
-                    <span id="impactCategoryName" class="budget-row-name">Category Limit</span>
-                    <span id="impactCategoryText" class="budget-row-nums">$0 / $0</span>
-                  </div>
-                  <div class="progress-track sm">
-                    <div id="impactCategoryFill" class="progress-fill healthy" style="width: 0%"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div id="impactWarningBox" class="alert-banner hidden" style="margin-top: 16px; padding: 12px 14px;">
-                <div class="alert-content">
-                  <h3 style="font-size: 0.88rem;">Threshold Warning</h3>
-                  <p id="impactWarningText" style="font-size: 0.82rem;"></p>
+                <div style="padding: 12px; background: var(--bg-subtle); border-radius: 10px; border: 1px solid var(--border-color);">
+                  <div class="kpi-label">Month Expenses</div>
+                  <div id="previewExpenses" class="kpi-value" style="font-size: 1.2rem; color: #dc2626; margin-top: 4px;">$0.00</div>
                 </div>
               </div>
             </section>
@@ -189,10 +166,10 @@
             <section class="card">
               <div class="card-header">
                 <div>
-                  <h3 class="card-title">Latest Entries</h3>
-                  <p class="card-subtitle">Most recently saved transactions</p>
+                  <h3 class="card-title">Latest Oracle Entries</h3>
+                  <p class="card-subtitle">Most recent transactions stored in Oracle</p>
                 </div>
-                <a href="dashboard.html" class="btn btn-secondary btn-sm">Dashboard</a>
+                <a href="transactions.html" class="btn btn-secondary btn-sm">View All</a>
               </div>
               <div id="miniRecentList" class="budget-breakdown-list"></div>
             </section>
@@ -204,6 +181,7 @@
 
   <script src="../frontend/js/data.js"></script>
   <script src="../frontend/js/layout.js"></script>
+  <script src="../frontend/js/api.js"></script>
   <script src="../frontend/js/add-expense.js"></script>
 </body>
 </html>

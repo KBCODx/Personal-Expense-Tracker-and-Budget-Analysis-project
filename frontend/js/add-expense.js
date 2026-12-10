@@ -1,9 +1,10 @@
 /**
- * FinTrack Add Expense / Income Page Controller
+ * FinTrack Add Expense / Income Page Controller (Oracle Database backed)
  */
 (function () {
-  const { FinTrackData, FinTrackUI } = window;
-  let activeType = "expense";
+  const { FinTrackAPI, FinTrackUI, FinTrackData } = window;
+  let activeType = "Expense";
+  let allCategories = [];
 
   function escapeHtml(str) {
     return String(str)
@@ -13,120 +14,116 @@
       .replace(/"/g, "&quot;");
   }
 
-  function populateCategories() {
+  function showFormBanner(title, message, variant = "critical") {
+    const banner = document.getElementById("formAlertBanner");
+    const titleEl = document.getElementById("formAlertTitle");
+    const msgEl = document.getElementById("formAlertMessage");
+
+    banner.classList.remove("hidden", "critical");
+    if (variant === "critical") {
+      banner.classList.add("critical");
+    }
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+  }
+
+  function hideFormBanner() {
+    document.getElementById("formAlertBanner").classList.add("hidden");
+  }
+
+  function populateCategoryOptions() {
     const select = document.getElementById("txCategory");
-    select.innerHTML = FinTrackData.CATEGORIES.map(
-      (c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`
-    ).join("");
+    const matching = allCategories.filter((c) => c.category_type === activeType);
+    if (!matching.length) {
+      select.innerHTML = `<option value="">No ${activeType} categories available</option>`;
+      return;
+    }
+    select.innerHTML = matching
+      .map(
+        (c) =>
+          `<option value="${c.category_id}">${escapeHtml(c.category_name)}</option>`
+      )
+      .join("");
   }
 
   function updateTypeUI() {
-    const catGroup = document.getElementById("categoryFieldGroup");
     const presetWrapper = document.getElementById("presetWrapper");
     const submitBtn = document.getElementById("submitTxBtn");
-    const impactBlock = document.getElementById("impactCategoryBlock");
 
     document.querySelectorAll(".type-toggle-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.type === activeType);
     });
 
-    if (activeType === "income") {
-      catGroup.style.display = "none";
-      presetWrapper.style.display = "none";
-      impactBlock.style.display = "none";
-      submitBtn.textContent = "Save Income";
-    } else {
-      catGroup.style.display = "flex";
-      presetWrapper.style.display = "block";
-      impactBlock.style.display = "flex";
-      submitBtn.textContent = "Save Expense";
-    }
-    updateImpactPreview();
+    presetWrapper.style.display = activeType === "Expense" ? "block" : "none";
+    submitBtn.textContent = activeType === "Expense" ? "Save Expense" : "Save Income";
+    populateCategoryOptions();
   }
 
-  function updateImpactPreview() {
+  async function loadCategoriesAndSummary() {
+    const dbBadge = document.getElementById("dbStatusBadge");
+    try {
+      const catRes = await FinTrackAPI.getCategories();
+      allCategories = catRes.categories || [];
+      populateCategoryOptions();
+      dbBadge.textContent = "Oracle Connected";
+      dbBadge.className = "pill pill-success";
+      hideFormBanner();
+    } catch (err) {
+      dbBadge.textContent = "Oracle Offline";
+      dbBadge.className = "pill pill-danger";
+      showFormBanner("Oracle Database Connection Error", err.message, "critical");
+      allCategories = [];
+      populateCategoryOptions();
+    }
+
+    await refreshOracleSummaryAndRecent();
+  }
+
+  async function refreshOracleSummaryAndRecent() {
     const dateVal = document.getElementById("txDate").value || "2026-12-10";
     const monthKey = dateVal.slice(0, 7);
-    const amount = parseFloat(document.getElementById("txAmount").value) || 0;
-    const category = document.getElementById("txCategory").value;
-
-    const summary = FinTrackData.getMonthSummary(monthKey);
-    const { formatCurrency, getProgressStatus } = FinTrackUI;
-
-    const addedExpense = activeType === "expense" ? amount : 0;
-    const projectedTotal = summary.totalExpenses + addedExpense;
-    const overallPct = summary.monthlyBudget > 0 ? (projectedTotal / summary.monthlyBudget) * 100 : 0;
-    const overallStatus = getProgressStatus(overallPct);
-
-    document.getElementById("impactOverallText").textContent =
-      `${formatCurrency(projectedTotal)} / ${formatCurrency(summary.monthlyBudget)}`;
-    const overallFill = document.getElementById("impactOverallFill");
-    overallFill.style.width = `${Math.min(overallPct, 100)}%`;
-    overallFill.className = `progress-fill ${overallStatus.cls}`;
-
-    const pill = document.getElementById("impactStatusPill");
-    pill.textContent = `${overallPct.toFixed(1)}% Projected`;
-    pill.className = `pill ${overallStatus.pill}`;
-
-    const warnBox = document.getElementById("impactWarningBox");
-    const warnText = document.getElementById("impactWarningText");
-
-    if (activeType === "expense") {
-      const catLimit = summary.categoryBudgets[category] || 0;
-      const catCurrent = summary.categoryTotals[category] || 0;
-      const catProjected = catCurrent + addedExpense;
-      const catPct = catLimit > 0 ? (catProjected / catLimit) * 100 : 0;
-      const catStatus = getProgressStatus(catPct);
-
-      document.getElementById("impactCategoryName").textContent = `${category} Limit`;
-      document.getElementById("impactCategoryText").textContent =
-        `${formatCurrency(catProjected)} / ${formatCurrency(catLimit)}`;
-
-      const catFill = document.getElementById("impactCategoryFill");
-      catFill.style.width = `${Math.min(catPct, 100)}%`;
-      catFill.className = `progress-fill ${catStatus.cls}`;
-
-      if (overallPct >= 80 || catPct >= 80) {
-        warnBox.classList.remove("hidden", "critical");
-        if (overallPct >= 100 || catPct >= 100) warnBox.classList.add("critical");
-        warnText.textContent =
-          catPct >= 80
-            ? `${category} will reach ${catPct.toFixed(1)}% of its limit, and overall monthly spending will be ${overallPct.toFixed(1)}%.`
-            : `Overall monthly spending will reach ${overallPct.toFixed(1)}% of your monthly budget.`;
-      } else {
-        warnBox.classList.add("hidden");
-      }
-    } else {
-      warnBox.classList.add("hidden");
-    }
-  }
-
-  function renderMiniRecent() {
-    const state = FinTrackData.loadState();
     const listEl = document.getElementById("miniRecentList");
-    const latest = [...state.transactions]
-      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
-      .slice(0, 4);
 
-    listEl.innerHTML = latest
-      .map((tx) => {
-        const isExpense = tx.type === "expense";
-        return `
-          <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid var(--border-color);">
-            <div>
-              <div style="font-size:0.86rem; font-weight:600;">${escapeHtml(tx.title)}</div>
-              <div style="font-size:0.76rem; color:var(--text-muted);">${FinTrackUI.formatDate(tx.date)} &middot; ${escapeHtml(tx.category)}</div>
-            </div>
-            <span class="amount-cell ${isExpense ? "expense" : "income"}">
-              ${isExpense ? "-" : "+"}${FinTrackUI.formatCurrency(tx.amount)}
-            </span>
-          </div>`;
-      })
-      .join("");
+    try {
+      const [monthRes, latestRes] = await Promise.all([
+        FinTrackAPI.listTransactions({ month: monthKey }),
+        FinTrackAPI.listTransactions({ sort: "date-desc" })
+      ]);
+
+      document.getElementById("previewIncome").textContent = FinTrackUI.formatCurrency(
+        monthRes.summary.total_income
+      );
+      document.getElementById("previewExpenses").textContent = FinTrackUI.formatCurrency(
+        monthRes.summary.total_expenses
+      );
+
+      const latest = (latestRes.transactions || []).slice(0, 5);
+      if (!latest.length) {
+        listEl.innerHTML = `<p class="card-subtitle">No transactions found in Oracle Database.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = latest
+        .map((tx) => {
+          const isExpense = tx.transaction_type === "Expense";
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid var(--border-color);">
+              <div>
+                <div style="font-size:0.86rem; font-weight:600;">${escapeHtml(tx.description)}</div>
+                <div style="font-size:0.76rem; color:var(--text-muted);">${FinTrackUI.formatDate(tx.transaction_date)} &middot; ${escapeHtml(tx.category_name)}</div>
+              </div>
+              <span class="amount-cell ${isExpense ? "expense" : "income"}">
+                ${isExpense ? "-" : "+"}${FinTrackUI.formatCurrency(tx.amount)}
+              </span>
+            </div>`;
+        })
+        .join("");
+    } catch (err) {
+      listEl.innerHTML = `<p class="card-subtitle" style="color:var(--danger-text);">${escapeHtml(err.message)}</p>`;
+    }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    populateCategories();
     const dateInput = document.getElementById("txDate");
     dateInput.value = "2026-12-10";
 
@@ -139,57 +136,96 @@
 
     document.querySelectorAll(".preset-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
-        activeType = "expense";
+        activeType = "Expense";
         updateTypeUI();
         document.getElementById("txTitle").value = chip.dataset.title;
         document.getElementById("txAmount").value = chip.dataset.amount;
-        document.getElementById("txCategory").value = chip.dataset.category;
-        document.getElementById("txMethod").value = chip.dataset.method;
-        updateImpactPreview();
+        const match = allCategories.find(
+          (c) => c.category_type === "Expense" && c.category_name === chip.dataset.category
+        );
+        if (match) {
+          document.getElementById("txCategory").value = String(match.category_id);
+        }
       });
     });
 
-    ["txAmount", "txCategory", "txDate"].forEach((id) => {
-      document.getElementById(id)?.addEventListener("input", updateImpactPreview);
-      document.getElementById(id)?.addEventListener("change", updateImpactPreview);
-    });
+    dateInput.addEventListener("change", refreshOracleSummaryAndRecent);
 
     document.getElementById("clearFormBtn").addEventListener("click", () => {
       document.getElementById("transactionForm").reset();
       dateInput.value = "2026-12-10";
-      updateImpactPreview();
+      populateCategoryOptions();
+      hideFormBanner();
     });
 
-    document.getElementById("transactionForm").addEventListener("submit", (e) => {
+    document.getElementById("transactionForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const title = document.getElementById("txTitle").value.trim();
-      const amount = parseFloat(document.getElementById("txAmount").value);
-      const date = document.getElementById("txDate").value;
-      const category = document.getElementById("txCategory").value;
-      const method = document.getElementById("txMethod").value;
-      const notes = document.getElementById("txNotes").value;
+      hideFormBanner();
 
-      if (!title || isNaN(amount) || amount <= 0 || !date) {
-        FinTrackUI.showToast("Please complete all required fields with a valid amount.", "error");
+      const description = document.getElementById("txTitle").value.trim();
+      const rawAmount = document.getElementById("txAmount").value;
+      const amount = Number(rawAmount);
+      const transaction_date = document.getElementById("txDate").value;
+      const category_id = document.getElementById("txCategory").value;
+
+      if (!description) {
+        FinTrackUI.showToast("Description is required.", "error");
+        showFormBanner("Validation Error", "Please enter a transaction description.", "critical");
+        return;
+      }
+      if (!rawAmount || !Number.isFinite(amount) || amount <= 0) {
+        FinTrackUI.showToast("Amount must be greater than zero.", "error");
+        showFormBanner(
+          "Invalid Amount",
+          "Zero or negative transaction amounts are not allowed. Enter an amount greater than 0.",
+          "critical"
+        );
+        return;
+      }
+      if (!transaction_date) {
+        FinTrackUI.showToast("Transaction date is required.", "error");
+        showFormBanner("Validation Error", "Please select a valid transaction date.", "critical");
+        return;
+      }
+      if (!category_id) {
+        FinTrackUI.showToast("Please select a category.", "error");
+        showFormBanner("Validation Error", "A valid category from Oracle Database is required.", "critical");
         return;
       }
 
-      FinTrackData.addTransaction({ title, amount, date, category, type: activeType, method, notes });
-      FinTrackData.setSelectedMonth(date.slice(0, 7));
+      const submitBtn = document.getElementById("submitTxBtn");
+      const originalLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Saving...";
 
-      FinTrackUI.showToast(
-        `${activeType === "expense" ? "Expense" : "Income"} "${title}" saved!`,
-        "success"
-      );
+      try {
+        const res = await FinTrackAPI.createTransaction({
+          description,
+          amount,
+          transaction_type: activeType,
+          category_id: Number(category_id),
+          transaction_date
+        });
 
-      document.getElementById("transactionForm").reset();
-      dateInput.value = date;
-      FinTrackUI.updateSidebarHealth();
-      renderMiniRecent();
-      updateImpactPreview();
+        FinTrackUI.showToast(res.message || "Transaction saved to Oracle Database!", "success");
+        showFormBanner("Transaction Saved", res.message, "info");
+        document.getElementById("transactionForm").reset();
+        dateInput.value = transaction_date;
+        populateCategoryOptions();
+        if (FinTrackData && FinTrackData.setSelectedMonth) {
+          FinTrackData.setSelectedMonth(transaction_date.slice(0, 7));
+        }
+        await refreshOracleSummaryAndRecent();
+      } catch (err) {
+        FinTrackUI.showToast(err.message, "error");
+        showFormBanner("Unable to Save Transaction", err.message, "critical");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
+      }
     });
 
     updateTypeUI();
-    renderMiniRecent();
+    loadCategoriesAndSummary();
   });
 })();
