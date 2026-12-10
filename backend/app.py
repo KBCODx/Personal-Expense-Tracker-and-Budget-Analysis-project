@@ -12,6 +12,7 @@ if __package__ in (None, ""):
 from backend.config import BASE_DIR, Config
 from backend.database import DatabaseConfigError, DatabaseConnectionError, DatabaseError, close_pool, test_connection
 from backend.routes.budget_routes import budget_bp
+from backend.routes.dashboard_routes import dashboard_bp
 from backend.routes.expense_routes import expense_bp
 
 
@@ -25,6 +26,7 @@ def create_app() -> Flask:
     app.config.from_object(Config)
     app.register_blueprint(expense_bp)
     app.register_blueprint(budget_bp)
+    app.register_blueprint(dashboard_bp)
 
     @app.route("/")
     def index():

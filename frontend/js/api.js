@@ -51,6 +51,9 @@
   }
 
   global.FinTrackAPI = {
+    getDashboard(month) {
+      return request(`/api/dashboard${buildQuery({ month })}`);
+    },
     getCategories(type) {
       return request(`/api/categories${buildQuery({ type })}`);
     },

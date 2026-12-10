@@ -2,7 +2,7 @@
  * FinTrack Add Expense / Income Page Controller (Oracle Database backed)
  */
 (function () {
-  const { FinTrackAPI, FinTrackUI, FinTrackData } = window;
+  const { FinTrackAPI, FinTrackUI } = window;
   let activeType = "Expense";
   let allCategories = [];
 
@@ -212,9 +212,9 @@
         document.getElementById("transactionForm").reset();
         dateInput.value = transaction_date;
         populateCategoryOptions();
-        if (FinTrackData && FinTrackData.setSelectedMonth) {
-          FinTrackData.setSelectedMonth(transaction_date.slice(0, 7));
-        }
+        FinTrackUI.setSelectedMonth(transaction_date.slice(0, 7));
+        FinTrackUI.notifyDataChanged("transaction-created");
+        FinTrackUI.refreshSidebarHealthFromOracle();
         await refreshOracleSummaryAndRecent();
       } catch (err) {
         FinTrackUI.showToast(err.message, "error");
@@ -227,5 +227,6 @@
 
     updateTypeUI();
     loadCategoriesAndSummary();
+    FinTrackUI.refreshSidebarHealthFromOracle();
   });
 })();

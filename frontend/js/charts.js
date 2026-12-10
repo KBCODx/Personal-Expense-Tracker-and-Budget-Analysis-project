@@ -1,5 +1,5 @@
 /**
- * FinTrack Chart.js Visualization Builders
+ * FinTrack Chart.js Visualization Builders (Oracle Live Data)
  */
 (function (global) {
   const chartRegistry = {};
@@ -11,14 +11,18 @@
     }
   }
 
-  function renderMonthlyExpenseChart(canvasId, series) {
+  /**
+   * 1. Monthly Income vs Expense Bar Chart (Dashboard)
+   */
+  function renderIncomeVsExpenseBarChart(canvasId, series) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || typeof Chart === "undefined") return;
     destroyChart(canvasId);
 
-    const labels = series.map((s) => s.shortLabel);
-    const expenseValues = series.map((s) => s.expenses);
-    const budgetValues = series.map((s) => s.budget);
+    const hasData = Array.isArray(series) && series.length > 0;
+    const labels = hasData ? series.map((s) => s.short_label || s.label) : ["No Data"];
+    const incomeVals = hasData ? series.map((s) => s.income) : [0];
+    const expenseVals = hasData ? series.map((s) => s.expenses) : [0];
 
     chartRegistry[canvasId] = new Chart(canvas, {
       type: "bar",
@@ -26,29 +30,22 @@
         labels,
         datasets: [
           {
-            label: "Monthly Expenses",
-            data: expenseValues,
-            backgroundColor: expenseValues.map((val, idx) =>
-              val >= budgetValues[idx] * 0.8 ? "rgba(245, 158, 11, 0.85)" : "rgba(13, 148, 136, 0.85)"
-            ),
-            borderColor: expenseValues.map((val, idx) =>
-              val >= budgetValues[idx] * 0.8 ? "#d97706" : "#0d9488"
-            ),
+            label: "Monthly Income",
+            data: incomeVals,
+            backgroundColor: "rgba(16, 185, 129, 0.85)",
+            borderColor: "#059669",
             borderWidth: 1,
-            borderRadius: 8,
-            maxBarThickness: 42
+            borderRadius: 7,
+            maxBarThickness: 34
           },
           {
-            label: "Monthly Budget",
-            data: budgetValues,
-            type: "line",
-            borderColor: "#4f46e5",
-            backgroundColor: "rgba(79, 70, 229, 0.1)",
-            borderWidth: 2,
-            borderDash: [6, 4],
-            pointRadius: 3,
-            pointBackgroundColor: "#4f46e5",
-            tension: 0.25
+            label: "Monthly Expenses",
+            data: expenseVals,
+            backgroundColor: "rgba(239, 68, 68, 0.82)",
+            borderColor: "#dc2626",
+            borderWidth: 1,
+            borderRadius: 7,
+            maxBarThickness: 34
           }
         ]
       },
@@ -81,7 +78,7 @@
             grid: { color: "#e2e8f0" },
             ticks: {
               color: "#64748b",
-              callback: (value) => "$" + value.toLocaleString()
+              callback: (value) => "$" + Number(value).toLocaleString()
             }
           }
         }
@@ -89,15 +86,18 @@
     });
   }
 
-  function renderCategoryPieChart(canvasId, categoryTotals) {
+  /**
+   * 2. Category-Wise Expense Doughnut Chart (Dashboard)
+   */
+  function renderCategoryDoughnutChart(canvasId, categories) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || typeof Chart === "undefined") return;
     destroyChart(canvasId);
 
-    const entries = Object.entries(categoryTotals).filter(([, val]) => val > 0);
-    const labels = entries.map(([name]) => name);
-    const values = entries.map(([, val]) => val);
-    const colors = labels.map((name) => global.FinTrackData.getCategoryColor(name));
+    const active = (categories || []).filter((c) => Number(c.total_spent) > 0);
+    const labels = active.map((c) => c.category_name);
+    const values = active.map((c) => Number(c.total_spent));
+    const colors = labels.map((name) => global.FinTrackUI.getCategoryColor(name));
     const total = values.reduce((a, b) => a + b, 0);
 
     chartRegistry[canvasId] = new Chart(canvas, {
@@ -134,7 +134,7 @@
             cornerRadius: 10,
             callbacks: {
               label: (ctx) => {
-                if (!values.length) return "No expenses recorded";
+                if (!values.length) return "No expenses recorded for this month";
                 const val = ctx.parsed;
                 const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
                 return `${ctx.label}: ${global.FinTrackUI.formatCurrency(val)} (${pct}%)`;
@@ -146,14 +146,98 @@
     });
   }
 
-  function renderBudgetVsActualChart(canvasId, summary) {
+  /**
+   * 3. Monthly Spending Line Chart (Dashboard)
+   */
+  function renderMonthlySpendingLineChart(canvasId, series) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || typeof Chart === "undefined") return;
     destroyChart(canvasId);
 
-    const labels = Object.keys(summary.categoryBudgets);
-    const budgetVals = labels.map((cat) => summary.categoryBudgets[cat] || 0);
-    const actualVals = labels.map((cat) => summary.categoryTotals[cat] || 0);
+    const hasData = Array.isArray(series) && series.length > 0;
+    const labels = hasData ? series.map((s) => s.short_label || s.label) : ["No Data"];
+    const spendingVals = hasData ? series.map((s) => s.expenses) : [0];
+    const budgetVals = hasData ? series.map((s) => s.budget) : [0];
+
+    chartRegistry[canvasId] = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Monthly Spending",
+            data: spendingVals,
+            borderColor: "#0d9488",
+            backgroundColor: "rgba(13, 148, 136, 0.14)",
+            fill: true,
+            tension: 0.32,
+            borderWidth: 3,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: "#0d9488"
+          },
+          {
+            label: "Monthly Budget Cap",
+            data: budgetVals,
+            borderColor: "#4f46e5",
+            borderDash: [6, 4],
+            borderWidth: 2,
+            fill: false,
+            tension: 0.2,
+            pointRadius: 3,
+            pointBackgroundColor: "#4f46e5"
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            position: "top",
+            align: "end",
+            labels: { usePointStyle: true, boxWidth: 8, color: "#475569", font: { size: 12 } }
+          },
+          tooltip: {
+            backgroundColor: "#0f172a",
+            padding: 12,
+            cornerRadius: 10,
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${global.FinTrackUI.formatCurrency(ctx.parsed.y)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: "#64748b", font: { size: 12 } }
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: "#e2e8f0" },
+            ticks: {
+              color: "#64748b",
+              callback: (value) => "$" + Number(value).toLocaleString()
+            }
+          }
+        }
+      }
+    });
+  }
+
+  /**
+   * 4. Budget vs Actual Grouped Bar Chart (Reports)
+   */
+  function renderBudgetVsActualChart(canvasId, categories) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || typeof Chart === "undefined") return;
+    destroyChart(canvasId);
+
+    const items = categories || [];
+    const labels = items.map((c) => c.category_name);
+    const budgetVals = items.map((c) => Number(c.monthly_limit || 0));
+    const actualVals = items.map((c) => Number(c.total_spent || 0));
 
     chartRegistry[canvasId] = new Chart(canvas, {
       type: "bar",
@@ -172,9 +256,9 @@
             label: "Actual Spend",
             data: actualVals,
             backgroundColor: actualVals.map((val, i) => {
-              const limit = budgetVals[i] || 1;
-              if (val > limit) return "rgba(239, 68, 68, 0.85)";
-              if (val >= limit * 0.8) return "rgba(245, 158, 11, 0.85)";
+              const limit = budgetVals[i] || 0;
+              if (limit > 0 && val > limit) return "rgba(239, 68, 68, 0.85)";
+              if (limit > 0 && val >= limit * 0.8) return "rgba(245, 158, 11, 0.85)";
               return "rgba(13, 148, 136, 0.85)";
             }),
             borderRadius: 6
@@ -200,66 +284,7 @@
           y: {
             beginAtZero: true,
             grid: { color: "#e2e8f0" },
-            ticks: { callback: (v) => "$" + v.toLocaleString() }
-          }
-        }
-      }
-    });
-  }
-
-  function renderIncomeVsExpenseChart(canvasId, series) {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas || typeof Chart === "undefined") return;
-    destroyChart(canvasId);
-
-    chartRegistry[canvasId] = new Chart(canvas, {
-      type: "line",
-      data: {
-        labels: series.map((s) => s.shortLabel),
-        datasets: [
-          {
-            label: "Income",
-            data: series.map((s) => s.income),
-            borderColor: "#10b981",
-            backgroundColor: "rgba(16, 185, 129, 0.12)",
-            fill: true,
-            tension: 0.32,
-            borderWidth: 2.5,
-            pointRadius: 4
-          },
-          {
-            label: "Expenses",
-            data: series.map((s) => s.expenses),
-            borderColor: "#ef4444",
-            backgroundColor: "rgba(239, 68, 68, 0.08)",
-            fill: true,
-            tension: 0.32,
-            borderWidth: 2.5,
-            pointRadius: 4
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: { position: "top", align: "end", labels: { usePointStyle: true } },
-          tooltip: {
-            backgroundColor: "#0f172a",
-            padding: 12,
-            cornerRadius: 10,
-            callbacks: {
-              label: (ctx) => `${ctx.dataset.label}: ${global.FinTrackUI.formatCurrency(ctx.parsed.y)}`
-            }
-          }
-        },
-        scales: {
-          x: { grid: { display: false } },
-          y: {
-            beginAtZero: true,
-            grid: { color: "#e2e8f0" },
-            ticks: { callback: (v) => "$" + v.toLocaleString() }
+            ticks: { callback: (v) => "$" + Number(v).toLocaleString() }
           }
         }
       }
@@ -267,9 +292,9 @@
   }
 
   global.FinTrackCharts = {
-    renderMonthlyExpenseChart,
-    renderCategoryPieChart,
-    renderBudgetVsActualChart,
-    renderIncomeVsExpenseChart
+    renderIncomeVsExpenseBarChart,
+    renderCategoryDoughnutChart,
+    renderMonthlySpendingLineChart,
+    renderBudgetVsActualChart
   };
 })(window);

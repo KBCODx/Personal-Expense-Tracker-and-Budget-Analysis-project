@@ -56,9 +56,9 @@
           <div class="sidebar-progress-track">
             <div id="sidebarHealthFill" class="sidebar-progress-fill" style="width: 0%"></div>
           </div>
-          <p id="sidebarHealthCaption" class="sidebar-health-caption">Loading budget...</p>
+          <p id="sidebarHealthCaption" class="sidebar-health-caption">Connecting to Oracle...</p>
         </div>
-        <button id="resetDemoBtn" type="button" class="btn-reset-demo">Reset Sample Data</button>
+        <button id="refreshAppBtn" type="button" class="btn-reset-demo">Refresh Oracle Data</button>
       </div>
     </aside>
 
@@ -70,11 +70,14 @@
           </button>
           <div class="page-heading">
             <h2>Financial Overview</h2>
-            <p>Track income, monthly expenses, budget utilization &amp; spending insights</p>
+            <p>Live Oracle Database analytics, PL/SQL budget alerts &amp; monthly trends</p>
           </div>
         </div>
         <div class="topbar-actions">
-          <select id="monthSelector" class="select-control topbar-select" aria-label="Select Month"></select>
+          <select id="monthSelector" class="select-control topbar-select" aria-label="Filter by month"></select>
+          <button id="refreshDashboardBtn" type="button" class="btn btn-secondary">
+            <span class="btn-text-hide">Refresh</span>
+          </button>
           <a href="add-expense.html" class="btn btn-primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span class="btn-text-hide">Add Expense</span>
@@ -83,14 +86,36 @@
       </header>
 
       <main class="page-content">
-        <!-- Budget Warning Section (>80% threshold) -->
+        <!-- Loading Indicator -->
+        <section id="dashboardLoading" class="loading-banner hidden" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <span>Loading live financial data from Oracle Database...</span>
+        </section>
+
+        <!-- Error / Oracle Unavailable Banner -->
+        <section id="dashboardErrorBanner" class="alert-banner critical hidden" aria-live="assertive">
+          <div class="alert-banner-left">
+            <div class="alert-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </div>
+            <div class="alert-content">
+              <h3 id="dashboardErrorTitle">Unable to Connect to Oracle Database</h3>
+              <p id="dashboardErrorMessage"></p>
+            </div>
+          </div>
+          <div class="alert-actions">
+            <button id="retryDashboardBtn" type="button" class="btn btn-primary btn-sm">Retry</button>
+          </div>
+        </section>
+
+        <!-- Budget Warning Notifications (>80% / >100% via PL/SQL CHECK_BUDGET) -->
         <section id="budgetWarningSection" class="alert-banner hidden" aria-live="polite">
           <div class="alert-banner-left">
             <div class="alert-icon">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </div>
             <div class="alert-content">
-              <h3 id="warningTitle">Budget Threshold Alert: Spending Exceeds 80%</h3>
+              <h3 id="warningTitle">Budget Warning Notification</h3>
               <p id="warningMessage"></p>
               <div id="warningTags" class="alert-tags"></div>
             </div>
@@ -101,8 +126,8 @@
           </div>
         </section>
 
-        <!-- 4 Summary KPI Cards -->
-        <section class="kpi-grid" aria-label="Key Financial Metrics">
+        <!-- 5 Summary KPI Cards -->
+        <section class="kpi-grid kpi-grid-5" aria-label="Key Financial Metrics">
           <article class="kpi-card">
             <div class="kpi-top">
               <span class="kpi-label">Total Income</span>
@@ -110,9 +135,9 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
               </div>
             </div>
-            <div id="kpiIncome" class="kpi-value">$0.00</div>
+            <div id="kpiIncome" class="kpi-value">--</div>
             <div class="kpi-meta">
-              <span id="kpiIncomeCount">0 deposits this month</span>
+              <span id="kpiIncomeCount">0 deposits</span>
               <span class="pill pill-success">Inflow</span>
             </div>
           </article>
@@ -124,10 +149,10 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
               </div>
             </div>
-            <div id="kpiExpenses" class="kpi-value">$0.00</div>
+            <div id="kpiExpenses" class="kpi-value">--</div>
             <div class="kpi-meta">
-              <span id="kpiExpenseCount">0 transactions</span>
-              <span id="kpiExpenseBadge" class="pill pill-neutral">0% of budget</span>
+              <span id="kpiExpenseCount">0 expenses</span>
+              <span id="kpiExpenseBadge" class="pill pill-neutral">0% used</span>
             </div>
           </article>
 
@@ -138,9 +163,9 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
               </div>
             </div>
-            <div id="kpiBalance" class="kpi-value">$0.00</div>
+            <div id="kpiBalance" class="kpi-value">--</div>
             <div class="kpi-meta">
-              <span>Net cashflow (Income - Spend)</span>
+              <span>Monthly net cashflow</span>
               <span id="kpiSavingsBadge" class="pill pill-info">0% saved</span>
             </div>
           </article>
@@ -152,28 +177,42 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
               </div>
             </div>
-            <div id="kpiBudget" class="kpi-value">$0.00</div>
+            <div id="kpiBudget" class="kpi-value">--</div>
             <div class="kpi-meta">
-              <span id="kpiBudgetRemaining">$0.00 left in cap</span>
-              <a href="manage-budget.html" class="pill pill-neutral">Edit Cap</a>
+              <span id="kpiBudgetRemaining">-- left in cap</span>
+              <a href="manage-budget.html" class="pill pill-neutral">Edit</a>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Total Savings</span>
+              <div class="kpi-icon income" style="background: #dcfce7; color: #15803d;">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+              </div>
+            </div>
+            <div id="kpiTotalSavings" class="kpi-value">--</div>
+            <div class="kpi-meta">
+              <span>Cumulative net savings</span>
+              <span id="kpiMonthlySavingsPill" class="pill pill-success">+$0.00/mo</span>
             </div>
           </article>
         </section>
 
-        <!-- Budget Progress Indicator Section -->
+        <!-- Budget Utilization Percentage & Category Progress -->
         <section class="progress-card-grid">
           <article class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Monthly Budget Progress</h3>
-                <p class="card-subtitle">Overall utilization against monthly target</p>
+                <h3 class="card-title">Budget Utilization Percentage</h3>
+                <p class="card-subtitle">Real-time PL/SQL comparison against monthly target</p>
               </div>
-              <span id="overallBudgetPill" class="pill pill-success">Healthy</span>
+              <span id="overallBudgetPill" class="pill pill-neutral">--</span>
             </div>
             <div class="overall-budget-stats">
               <div>
-                <span id="progressSpentAmount" class="spent">$0.00</span>
-                <span class="limit">spent of <strong id="progressBudgetLimit">$0.00</strong></span>
+                <span id="progressSpentAmount" class="spent">--</span>
+                <span class="limit">spent of <strong id="progressBudgetLimit">--</strong></span>
               </div>
               <strong id="progressPctLabel">0%</strong>
             </div>
@@ -190,27 +229,27 @@
           <article class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Top Category Utilization</h3>
-                <p class="card-subtitle">Categories closest to or exceeding their monthly budget</p>
+                <h3 class="card-title">Category-Wise Expenses &amp; Limits</h3>
+                <p class="card-subtitle">Top categories ranked by budget utilization</p>
               </div>
-              <a href="manage-budget.html" class="btn btn-secondary btn-sm">View All</a>
+              <a href="manage-budget.html" class="btn btn-secondary btn-sm">All Categories</a>
             </div>
             <div id="categoryProgressList" class="budget-breakdown-list"></div>
           </article>
         </section>
 
-        <!-- Charts Section -->
+        <!-- Primary Charts: Income vs Expense Bar + Category Doughnut -->
         <section class="charts-grid">
           <article class="card">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Monthly Expense Trend</h3>
-                <p class="card-subtitle">6-month spending history vs monthly budget threshold</p>
+                <h3 class="card-title">Monthly Income vs Expense</h3>
+                <p class="card-subtitle">Grouped bar comparison across months in Oracle</p>
               </div>
               <a href="reports.html" class="btn btn-secondary btn-sm">Open Reports</a>
             </div>
             <div class="chart-container">
-              <canvas id="monthlyExpenseChart"></canvas>
+              <canvas id="incomeVsExpenseBarChart"></canvas>
             </div>
           </article>
 
@@ -218,13 +257,26 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Category-Wise Expenses</h3>
-                <p class="card-subtitle">Spending distribution for the selected month</p>
+                <p class="card-subtitle">Doughnut breakdown for the selected month</p>
               </div>
             </div>
             <div class="chart-container">
-              <canvas id="categoryPieChart"></canvas>
+              <canvas id="categoryDoughnutChart"></canvas>
             </div>
           </article>
+        </section>
+
+        <!-- Monthly Spending Line Chart -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Monthly Expense Trends</h3>
+              <p class="card-subtitle">Monthly spending trajectory compared with your monthly budget cap</p>
+            </div>
+          </div>
+          <div class="chart-container" style="height: 290px;">
+            <canvas id="monthlySpendingLineChart"></canvas>
+          </div>
         </section>
 
         <!-- Recent Transactions Table -->
@@ -232,7 +284,7 @@
           <div class="card-header">
             <div>
               <h3 class="card-title">Recent Transactions</h3>
-              <p class="card-subtitle">Latest activity recorded in the selected month</p>
+              <p class="card-subtitle">Latest Oracle records for the selected month</p>
             </div>
             <div style="display: flex; gap: 8px;">
               <a href="add-expense.html" class="btn btn-primary btn-sm">+ Add New</a>
@@ -246,7 +298,6 @@
                   <th>Date</th>
                   <th>Description</th>
                   <th>Category</th>
-                  <th>Payment Method</th>
                   <th>Type</th>
                   <th class="text-right">Amount</th>
                 </tr>
@@ -259,7 +310,6 @@
     </div>
   </div>
 
-  <script src="../frontend/js/data.js"></script>
   <script src="../frontend/js/layout.js"></script>
   <script src="../frontend/js/api.js"></script>
   <script src="../frontend/js/charts.js"></script>

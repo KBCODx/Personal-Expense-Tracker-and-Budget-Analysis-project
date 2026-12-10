@@ -1,8 +1,9 @@
 /**
- * FinTrack Reports & Variance Analysis Controller
+ * FinTrack Reports & Variance Analysis Controller (Oracle Database Backed)
  */
 (function () {
-  const { FinTrackData, FinTrackUI, FinTrackCharts } = window;
+  const { FinTrackAPI, FinTrackUI, FinTrackCharts } = window;
+  let latestReportData = null;
 
   function escapeHtml(str) {
     return String(str)
@@ -12,62 +13,87 @@
       .replace(/"/g, "&quot;");
   }
 
-  function renderReports() {
-    const summary = FinTrackData.getMonthSummary();
-    const series = FinTrackData.getMonthlySeries();
-    const { formatCurrency, getProgressStatus } = FinTrackUI;
-
-    const savingsRate =
-      summary.totalIncome > 0
-        ? (((summary.totalIncome - summary.totalExpenses) / summary.totalIncome) * 100).toFixed(1)
-        : "0.0";
-    const variance = summary.monthlyBudget - summary.totalExpenses;
-
-    document.getElementById("repIncome").textContent = formatCurrency(summary.totalIncome);
-    document.getElementById("repExpenses").textContent = formatCurrency(summary.totalExpenses);
-    document.getElementById("repSavingsRate").textContent = `${savingsRate}%`;
-
-    const varEl = document.getElementById("repVariance");
-    varEl.textContent = (variance >= 0 ? "+" : "-") + formatCurrency(Math.abs(variance));
-    varEl.style.color = variance >= 0 ? "#059669" : "#dc2626";
-
-    FinTrackCharts.renderBudgetVsActualChart("budgetVsActualChart", summary);
-    FinTrackCharts.renderIncomeVsExpenseChart("incomeVsExpenseChart", series);
-
+  async function renderReports() {
+    const monthSelect = document.getElementById("monthSelector");
+    const targetMonth = (monthSelect && monthSelect.value) || FinTrackUI.getSelectedMonth();
+    const { formatCurrency, getProgressStatus, getCategoryColor } = FinTrackUI;
     const tbody = document.getElementById("varianceTableBody");
-    tbody.innerHTML = FinTrackData.CATEGORIES.map((cat) => {
-      const budgeted = summary.categoryBudgets[cat.name] || 0;
-      const actual = summary.categoryTotals[cat.name] || 0;
-      const diff = budgeted - actual;
-      const pct = budgeted > 0 ? (actual / budgeted) * 100 : 0;
-      const st = getProgressStatus(pct);
 
-      return `
-        <tr>
-          <td>
-            <span class="category-badge">
-              <span class="category-dot" style="background:${cat.color}"></span>
-              ${escapeHtml(cat.name)}
-            </span>
-          </td>
-          <td class="text-right">${formatCurrency(budgeted)}</td>
-          <td class="text-right"><strong>${formatCurrency(actual)}</strong></td>
-          <td class="text-right" style="font-weight:600; color:${diff >= 0 ? "#059669" : "#dc2626"}">
-            ${diff >= 0 ? "+" : "-"}${formatCurrency(Math.abs(diff))}
-          </td>
-          <td class="text-right">${pct.toFixed(1)}%</td>
-          <td><span class="pill ${st.pill}">${st.label}</span></td>
-        </tr>`;
-    }).join("");
+    try {
+      const data = await FinTrackAPI.getDashboard(targetMonth);
+      latestReportData = data;
+      const kpis = data.kpis || {};
+      const categories = data.categories || [];
+      const trends = data.monthly_trends || [];
 
-    FinTrackUI.updateSidebarHealth();
+      FinTrackUI.populateMonthSelect(monthSelect, data.available_months, data.selected_month, false);
+      FinTrackUI.setSelectedMonth(data.selected_month);
+
+      const variance = Number(kpis.budget_remaining || 0);
+      document.getElementById("repIncome").textContent = formatCurrency(kpis.total_income);
+      document.getElementById("repExpenses").textContent = formatCurrency(kpis.total_expenses);
+      document.getElementById("repSavingsRate").textContent = `${Number(kpis.savings_rate || 0).toFixed(1)}%`;
+
+      const varEl = document.getElementById("repVariance");
+      varEl.textContent = (variance >= 0 ? "+" : "-") + formatCurrency(Math.abs(variance));
+      varEl.style.color = variance >= 0 ? "#059669" : "#dc2626";
+
+      FinTrackCharts.renderBudgetVsActualChart("budgetVsActualChart", categories);
+      FinTrackCharts.renderIncomeVsExpenseBarChart("incomeVsExpenseChart", trends);
+
+      if (!categories.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No categories found in Oracle Database.</td></tr>`;
+      } else {
+        tbody.innerHTML = categories
+          .map((cat) => {
+            const budgeted = Number(cat.monthly_limit || 0);
+            const actual = Number(cat.total_spent || 0);
+            const diff = budgeted - actual;
+            const pct = Number(cat.utilization_pct || 0);
+            const st = getProgressStatus(pct);
+            const color = getCategoryColor(cat.category_name);
+
+            return `
+              <tr>
+                <td>
+                  <span class="category-badge">
+                    <span class="category-dot" style="background:${color}"></span>
+                    ${escapeHtml(cat.category_name)}
+                  </span>
+                </td>
+                <td class="text-right">${formatCurrency(budgeted)}</td>
+                <td class="text-right"><strong>${formatCurrency(actual)}</strong></td>
+                <td class="text-right" style="font-weight:600; color:${diff >= 0 ? "#059669" : "#dc2626"}">
+                  ${diff >= 0 ? "+" : "-"}${formatCurrency(Math.abs(diff))}
+                </td>
+                <td class="text-right">${pct.toFixed(1)}%</td>
+                <td><span class="pill ${st.pill}">${st.label}</span></td>
+              </tr>`;
+          })
+          .join("");
+      }
+
+      FinTrackUI.updateSidebarHealth(
+        kpis.total_expenses,
+        kpis.monthly_budget,
+        kpis.budget_utilization_pct
+      );
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color:var(--danger-text);">${escapeHtml(err.message)}</td></tr>`;
+      FinTrackUI.showToast(err.message, "error");
+    }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     const monthSelect = document.getElementById("monthSelector");
-    FinTrackUI.populateMonthSelect(monthSelect, false);
+    FinTrackUI.populateMonthSelect(
+      monthSelect,
+      FinTrackUI.getRecentCalendarMonths(12),
+      FinTrackUI.getSelectedMonth(),
+      false
+    );
     monthSelect.addEventListener("change", (e) => {
-      FinTrackData.setSelectedMonth(e.target.value);
+      FinTrackUI.setSelectedMonth(e.target.value);
       renderReports();
     });
 
@@ -76,22 +102,33 @@
     });
 
     document.getElementById("downloadReportCsvBtn").addEventListener("click", () => {
-      const summary = FinTrackData.getMonthSummary();
-      const rows = FinTrackData.CATEGORIES.map((cat) => {
-        const budgeted = summary.categoryBudgets[cat.name] || 0;
-        const actual = summary.categoryTotals[cat.name] || 0;
+      if (!latestReportData || !latestReportData.categories) {
+        FinTrackUI.showToast("Load report data from Oracle first.", "warning");
+        return;
+      }
+      const rows = latestReportData.categories.map((cat) => {
+        const budgeted = Number(cat.monthly_limit || 0);
+        const actual = Number(cat.total_spent || 0);
         const diff = budgeted - actual;
-        const pct = budgeted > 0 ? ((actual / budgeted) * 100).toFixed(1) : "0.0";
-        return [summary.monthKey, cat.name, budgeted.toFixed(2), actual.toFixed(2), diff.toFixed(2), `${pct}%`];
+        const pct = Number(cat.utilization_pct || 0).toFixed(1);
+        return [
+          latestReportData.selected_month,
+          cat.category_name,
+          budgeted.toFixed(2),
+          actual.toFixed(2),
+          diff.toFixed(2),
+          `${pct}%`
+        ];
       });
       FinTrackUI.downloadCSV(
-        `fintrack-budget-report-${summary.monthKey}.csv`,
+        `fintrack-oracle-report-${latestReportData.selected_month}.csv`,
         ["Month", "Category", "Budgeted", "Actual Spent", "Variance", "Utilization"],
         rows
       );
       FinTrackUI.showToast("Monthly variance report downloaded.", "success");
     });
 
+    FinTrackUI.onDataChanged(renderReports);
     renderReports();
   });
 })();

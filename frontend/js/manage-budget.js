@@ -2,7 +2,7 @@
  * FinTrack Manage Budget Page Controller (Oracle PL/SQL CHECK_BUDGET backed)
  */
 (function () {
-  const { FinTrackAPI, FinTrackData, FinTrackUI } = window;
+  const { FinTrackAPI, FinTrackUI } = window;
 
   function escapeHtml(str) {
     return String(str)
@@ -106,7 +106,7 @@
           const pct = cat.utilization_pct || 0;
           const remaining = cat.remaining_budget || 0;
           const st = getProgressStatus(pct);
-          const color = FinTrackData.getCategoryColor(cat.category_name);
+          const color = FinTrackUI.getCategoryColor(cat.category_name);
           const cardWarningClass =
             cat.alert_level === "EXCEEDED"
               ? "is-danger"
@@ -173,9 +173,14 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const monthSelect = document.getElementById("monthSelector");
-    FinTrackUI.populateMonthSelect(monthSelect, false);
+    FinTrackUI.populateMonthSelect(
+      monthSelect,
+      FinTrackUI.getRecentCalendarMonths(12),
+      FinTrackUI.getSelectedMonth(),
+      false
+    );
     monthSelect.addEventListener("change", (e) => {
-      FinTrackData.setSelectedMonth(e.target.value);
+      FinTrackUI.setSelectedMonth(e.target.value);
       renderBudgetPage();
     });
 
@@ -191,6 +196,7 @@
       try {
         const res = await FinTrackAPI.setOverallBudget(val, month);
         FinTrackUI.showToast(res.message || "Monthly budget cap updated.", "success");
+        FinTrackUI.notifyDataChanged("budget-updated");
         await renderBudgetPage();
       } catch (err) {
         FinTrackUI.showToast(err.message, "error");
@@ -230,6 +236,7 @@
           res.budget?.alert_message || res.message || "Category budget updated.",
           toastType
         );
+        FinTrackUI.notifyDataChanged("budget-updated");
         await renderBudgetPage();
       } catch (err) {
         FinTrackUI.showToast(err.message, "error");

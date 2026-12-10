@@ -2,7 +2,7 @@
  * FinTrack View Transactions Page Controller (Oracle Database backed)
  */
 (function () {
-  const { FinTrackAPI, FinTrackData, FinTrackUI } = window;
+  const { FinTrackAPI, FinTrackUI } = window;
   let allCategories = [];
   let currentTransactions = [];
   let pendingDeleteId = null;
@@ -29,13 +29,12 @@
 
   function populateMonthFilter() {
     const monthSelect = document.getElementById("filterMonth");
-    monthSelect.innerHTML = `<option value="all">All Months</option>`;
-    FinTrackData.MONTHS.forEach((m) => {
-      const opt = document.createElement("option");
-      opt.value = m.key;
-      opt.textContent = m.label;
-      monthSelect.appendChild(opt);
-    });
+    FinTrackUI.populateMonthSelect(
+      monthSelect,
+      FinTrackUI.getRecentCalendarMonths(12),
+      null,
+      true
+    );
   }
 
   function populateFilterCategories() {
@@ -101,7 +100,7 @@
         .map((tx) => {
           const isExpense = tx.transaction_type === "Expense";
           const dotColor = isExpense
-            ? FinTrackData.getCategoryColor(tx.category_name)
+            ? FinTrackUI.getCategoryColor(tx.category_name)
             : "#10b981";
           return `
             <tr>
@@ -176,6 +175,7 @@
       showErrorBanner("Oracle Database Connection Error", err.message);
     }
     await loadTransactions();
+    FinTrackUI.refreshSidebarHealthFromOracle();
   }
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -260,6 +260,8 @@
         });
         closeEditModal();
         FinTrackUI.showToast(res.message || "Transaction updated.", "success");
+        FinTrackUI.notifyDataChanged("transaction-updated");
+        FinTrackUI.refreshSidebarHealthFromOracle();
         await loadTransactions();
       } catch (err) {
         FinTrackUI.showToast(err.message, "error");
@@ -279,6 +281,8 @@
         const res = await FinTrackAPI.deleteTransaction(pendingDeleteId);
         closeDeleteModal();
         FinTrackUI.showToast(res.message || "Transaction deleted.", "success");
+        FinTrackUI.notifyDataChanged("transaction-deleted");
+        FinTrackUI.refreshSidebarHealthFromOracle();
         await loadTransactions();
       } catch (err) {
         FinTrackUI.showToast(err.message, "error");

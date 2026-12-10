@@ -610,6 +610,44 @@ textarea {
   gap: 18px;
 }
 
+.kpi-grid.kpi-grid-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.loading-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+
+.loading-banner.hidden {
+  display: none;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid #cbd5e1;
+  border-top-color: var(--brand-primary);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .kpi-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
@@ -1131,7 +1169,8 @@ textarea {
    ========================================================================== */
 
 @media (max-width: 1180px) {
-  .kpi-grid {
+  .kpi-grid,
+  .kpi-grid.kpi-grid-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .charts-grid,
@@ -1174,6 +1213,7 @@ textarea {
     padding: 18px 16px 32px;
   }
   .kpi-grid,
+  .kpi-grid.kpi-grid-5,
   .form-grid,
   .budget-cards-grid,
   .filter-bar,
